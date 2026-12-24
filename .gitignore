@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+coverage.xml
+mutants/
+
+# Rohaufzeichnungen enthalten Seriennummern und bleiben lokal.
+/aufzeichnungen/

@@ -1,0 +1,33 @@
+[project]
+name = "venus-jk-battery"
+version = "0.0.0"
+description = "Victron Venus OS driver for parallel LiFePO4 packs with JK BMS"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+
+[dependency-groups]
+dev = ["hypothesis", "mypy", "pytest", "ruff"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["ANN", "B", "C4", "E", "F", "I", "N", "PL", "PT", "RUF", "S", "SIM", "UP", "W"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "PLR2004"]
+"werkzeuge/referenz_erzeugen.py" = ["ANN401"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+platform = "linux"
+mypy_path = "src:werkzeuge"
+explicit_package_bases = true
+files = ["src", "werkzeuge", "tests"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "werkzeuge"]
+testpaths = ["tests"]
