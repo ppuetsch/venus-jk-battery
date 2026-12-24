@@ -43,12 +43,18 @@ Einzelne alte Werte weiterzuverwenden, würde niemand bemerken.
 - **Ersatzwerte**: Für das stumme Pack gilt das ungünstigste sichtbare Pack, gerechnet mit dem eigenen
   Datenblatt. Die Packs stehen zusammen und hängen parallel.
 
+**Beispiel vom 24.12.2026:** Zwei Datenstecker waren zwei Stunden lang abgezogen, die Packs selbst liefen weiter. Der
+abgelöste Treiber meldete nach 30 Minuten zwei seiner drei Batterien ab, darunter die für Venus maßgebliche. Venus
+sperrte daraufhin Laden und Entladen, bis die Stecker wieder saßen. Der neue Treiber entlädt in diesem Fall weiter mit
+höchstens 150 A und lädt noch eine Stunde lang mit halbem Limit.
+
 ## Stromgrenze je Pack
 
 | Fall | Grenze | Grundlage |
 |---|---|---|
 | Normal | 135 A | Die BMS schalten bei 150 A ab, beim Laden nach 30 s, beim Entladen nach 300 s. 10 % Abstand, festgelegt |
 | Ein Pack mit eigenem Anschluss an die Sammelschiene ist abgeschaltet | 100 A | gerechnet und festgelegt, siehe unten |
+| Zwei Packs sind stumm | 100 A | gewählt, siehe unten |
 | Das mittlere Pack ist abgeschaltet | 135 A | gerechnet: über die Verbinder fließen dann nur 33 A |
 | Alle zusammen | 300 A | übernommen |
 
@@ -90,13 +96,30 @@ Gerechnet aus Kabellängen, Querschnitten und 0,2 mΩ Übergangswiderstand je Ka
 erst über 200 A aus. Der Verbinder könnte mit 145 A dauerhaft überlastet sein, ohne dass etwas abschaltet. Deshalb
 begrenzt der Treiber.
 
-100 A je Pack sind ein vorsichtiger Startwert: Wie viel ein 4-AWG-Kabel dauerhaft trägt, hängt von seiner Isolierung
-ab, und der Kabeltyp ist nicht bekannt. Erlaubt der Aufdruck mehr, kann
-`DAUERSTROM_BEI_AUSFALL_AN_DER_SAMMELSCHIENE` steigen. Der Preis ist klein: Zwei Packs liefern so zusammen immer
-noch etwa 170 bis 200 A.
+**Maßstab sind 60 °C Leitertemperatur bei 30 °C Luft** (gewählt, der Betreiber will deutlich unter der Kabelgrenze
+bleiben). Die Isolierung der Verbinder verträgt 200 °C, aber sie ist nicht das schwächste Glied: Die Kabelschuhe
+leiten die Wärme in die Packklemmen und den Sicherungsautomaten dahinter, und ein warmer Automat löst früher aus.
+
+Gerechnet für eine einzelne Leitung in ruhiger Luft (Konvektion und Strahlung, Außendurchmesser 9,5 bis 12 mm):
+
+| Strom im Verbinder | Leiter bei 20 °C Luft | bei 30 °C Luft | bei 40 °C Luft |
+|---|---|---|---|
+| 88 A (Normalbetrieb mit 300 A) | etwa 40 °C | etwa 50 °C | etwa 60 °C |
+| **107 A** | 47 bis 49 °C | **57 bis 59 °C** | 67 bis 69 °C |
+| 145 A | 70 bis 73 °C | 80 bis 83 °C | 90 bis 93 °C |
+
+60 °C sind bei 30 °C Luft mit 109 bis 112 A erreicht, 100 A je Pack passen also. Mit denselben Annahmen kommen die
+Zuleitungen im Normalbetrieb mit 300 A ebenfalls auf höchstens etwa 60 °C. Schlechte Kontakte an den Kabelschuhen sind
+nicht enthalten und nur mit einer Messung unter Last zu finden. Der Preis der Grenze ist klein: Zwei Packs liefern
+zusammen immer noch etwa 170 bis 200 A.
 
 Die Regel gilt getrennt für Laden und Entladen, denn ein BMS kann auch nur eine Richtung sperren. Bei einem stummen
-Pack greift sie erst, wenn es nachweislich stromlos ist, also nach etwa einer Minute mit mindestens 15 A.
+Pack greift sie erst, wenn es nachweislich stromlos ist, also nach etwa einer Minute mit mindestens 15 A. So schnell
+wird das Kabel nicht heiß, seine Zeitkonstante liegt gerechnet bei etwa 9 Minuten.
+
+**Zwei stumme Packs:** Bekannt ist nur ihr gemeinsamer Strom. Hat eines davon zusätzlich intern abgeschaltet, fällt das
+nicht auf, und der Verbinder bekäme 145 A. Deshalb gelten die 100 A dann vorsorglich. `tests/test_kabelstroeme.py`
+fährt alle Kombinationen stummer und abgeschalteter Packs an ihre Grenze und rechnet die Kabelströme nach.
 
 ## Vom Pack zur ganzen Batterie
 
@@ -174,10 +197,25 @@ Unerwartete Fehler beenden den ganzen Prozess, und der Dienstverwalter von Venus
 schlimmer: Die Batterie bliebe mit eingefrorenen Werten auf dem Bus. Der Treiber meldet sich erst an, wenn ein Pack
 geantwortet hat.
 
+Hängt der Treiber, ohne abzustürzen, beendet ihn der Kernel nach 15 s (`signal.alarm`, gewählt).
+
+## Welche Ausfälle getestet sind
+
+| Ausfall | Test |
+|---|---|
+| Ein oder zwei Packs verstummen und kommen zurück | `tests/integration`, `tests/test_batterie.py` |
+| USB-Adapter abgezogen und wieder angesteckt, Adapter vertauscht | `tests/integration` |
+| Antwort abgeschnitten, verfälscht, Rauschen, zu spät | `tests/integration`, `tests/test_telegramm.py` |
+| MultiPlus-Dienst verschwindet | `tests/integration` |
+| Treiber beendet und neu gestartet, D-Bus beendet oder hängt | `tests/integration` |
+| Jede Kombination stummer und abgeschalteter Packs an der Stromgrenze | `tests/test_kabelstroeme.py` |
+
+`tests/integration` startet dafür den echten Treiber an simulierten Anschlüssen und einem eigenen D-Bus, auch in GitHub
+Actions. Nicht abgedeckt sind echte USB-Adapter und das Verhalten von Venus selbst.
+
 ## Noch offen
 
 - **Rückkopplung bei Shared Voltage Sense:** Zeigt der MultiPlus nach dem Einschalten die gemeldete Spannung statt
   seiner eigenen, bestätigte sich Regel 2 selbst. Das muss vor dem Einschalten von DVCC geklärt sein.
 - **Entladen bei Kälte:** Die übernommene Kennlinie ist strenger als nötig, falls das Datenblatt mehr erlaubt.
-- **Kabeltyp der Packverbinder**, siehe oben.
 - **Verhalten von Venus mit DVCC**, wenn der Treiber ganz verschwindet.

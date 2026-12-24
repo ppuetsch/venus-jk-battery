@@ -2,6 +2,7 @@
 
 import logging
 import os
+import signal
 import sys
 import threading
 import traceback
@@ -17,6 +18,8 @@ from venus_jk_battery.dbus_werte import dbus_werte
 from venus_jk_battery.venus import Batteriedienst, MultiPlus, bus_verbinden
 
 TAKT_MILLISEKUNDEN = 1000
+TAKT_GILT_ALS_HAENGEND_NACH = 15
+"""Sekunden. Ein hängender Treiber stünde mit eingefrorenen Werten auf dem Bus."""
 
 
 class Treiber:
@@ -29,6 +32,7 @@ class Treiber:
 
     def takt(self) -> None:
         """Meldet sich erst an, wenn ein Pack geantwortet hat. Vorher gäbe es nur Vermutungen zu melden."""
+        _frist_bis_zum_naechsten_takt_setzen()
         empfangene = self._postfach.abholen()
         if not empfangene:
             return
@@ -51,6 +55,11 @@ def _abfragen_und_melden(anschluesse: list[Geraetepfad]) -> None:
         abfrage_starten(pfad, postfach)
     GLib.timeout_add(TAKT_MILLISEKUNDEN, _oder_beenden(Treiber(postfach).takt))
     GLib.MainLoop().run()
+
+
+def _frist_bis_zum_naechsten_takt_setzen() -> None:
+    """Läuft die Frist ab, beendet der Kernel den Prozess. Das wirkt auch, wenn Python selbst feststeckt."""
+    signal.alarm(TAKT_GILT_ALS_HAENGEND_NACH)
 
 
 def _oder_beenden(aufgabe: Callable[[], None]) -> Callable[[], bool]:

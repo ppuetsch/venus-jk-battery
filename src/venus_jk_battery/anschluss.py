@@ -66,13 +66,18 @@ def _bis_zum_fehler_abfragen(pfad: Geraetepfad, postfach: Postfach) -> None:
 def einmal_abfragen(port: serial.Serial, postfach: Postfach) -> None:
     """Der Zeitpunkt gilt ab der Anfrage, damit eine verzögerte Antwort nicht frischer wirkt, als sie ist."""
     zeitpunkt = monotonic()
-    port.reset_input_buffer()
+    _verspaetete_antwort_verwerfen(port)
     port.write(alles_lesen())
     antwort = _antwort_lesen(port)
     try:
         postfach.ablegen(messung_lesen(antwort), zeitpunkt)
     except ValueError as fehler:
         protokoll.warning("%s: Antwort verworfen: %s", port.port, fehler)
+
+
+def _verspaetete_antwort_verwerfen(port: serial.Serial) -> None:
+    """reset_input_buffer() wirft bei abgezogenem Adapter termios.error, und das ist kein OSError."""
+    port.read(port.in_waiting)
 
 
 def _antwort_lesen(port: serial.Serial) -> bytes:

@@ -18,7 +18,7 @@ DAUERSTROM_JE_PACK: Ampere = 135
 
 DAUERSTROM_BEI_AUSFALL_AN_DER_SAMMELSCHIENE: Ampere = 100
 """Schaltet ein Pack mit eigenem Anschluss an die Sammelschiene ab, fließt der ganze Strom des mittleren Packs über
-einen einzigen Packverbinder. Dessen Kabel schützt kein Sicherungsautomat."""
+einen einzigen Packverbinder. Dessen Kabel schützt kein Sicherungsautomat. Mit 100 A bleibt es unter 60 °C."""
 
 GESAMTSTROM_MAX: Ampere = 300
 
@@ -121,9 +121,15 @@ def _packgrenzen(lage: Lage, richtung: Richtung) -> dict[Traeger, Ampere]:
 def _dauerstrom(lage: Lage, richtung: Richtung) -> Ampere:
     beteiligte = _beteiligte(lage, richtung).keys() | lage.stumme.keys()
     unbeteiligte = frozenset(PACKS) - beteiligte
-    if any(pack.haengt_direkt_an_der_sammelschiene for pack in unbeteiligte):
+    ausfall_an_der_sammelschiene = any(pack.haengt_direkt_an_der_sammelschiene for pack in unbeteiligte)
+    if ausfall_an_der_sammelschiene or _koennte_unbemerkt_abgeschaltet_sein(lage):
         return DAUERSTROM_BEI_AUSFALL_AN_DER_SAMMELSCHIENE
     return DAUERSTROM_JE_PACK
+
+
+def _koennte_unbemerkt_abgeschaltet_sein(lage: Lage) -> bool:
+    """Von mehreren stummen Packs ist nur der gemeinsame Strom bekannt. Führt eines keinen, fällt das nicht auf."""
+    return len(lage.stumme) > 1
 
 
 def _zellgrenze(pack: Pack, messung: Messung, richtung: Richtung) -> Ampere:

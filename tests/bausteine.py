@@ -59,6 +59,7 @@ class Anlage:
         self.stumm: set[Pack] = set()
         self.getrennt: set[Pack] = set()
         self.victron_erreichbar = True
+        self.abweichung_am_victron = 0.0
         self._empfangene: dict[Pack, Empfang] = {}
         self._batterie = Batterie()
 
@@ -83,7 +84,8 @@ class Anlage:
     def _victron(self) -> Victronwerte:
         if not self.victron_erreichbar:
             return OHNE_VICTRON
-        return Victronwerte(spannung=53.2, strom=sum(messung.strom for messung in self.messungen.values()))
+        strom = sum(messung.strom for messung in self.messungen.values())
+        return Victronwerte(spannung=53.2, strom=strom + self.abweichung_am_victron)
 
 
 __all__ = ["ALT_LF304", "NEU_LF304", "NEU_MB31", "PACKS"]

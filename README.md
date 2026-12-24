@@ -19,7 +19,14 @@ for other batteries without changing `packs.py` and `stromgrenzen.py`.
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-The tests in `tests/integration` start the real driver on simulated serial ports. They need Linux, D-Bus and Victron's
-[velib_python](https://github.com/victronenergy/velib_python); `tests/integration/Dockerfile` contains the rest.
+The tests in `tests/integration` start the real driver on simulated serial ports and a private D-Bus, then unplug
+adapters, silence packs and kill processes:
+
+```sh
+docker build -t venus-jk-battery-test tests/integration
+docker run --rm -v "$PWD:/repo:ro" venus-jk-battery-test
+```
+
+Mutation tests run on GitHub Actions; locally they need Linux: `uv run --with mutmut==3.10.0 mutmut run`.
 
 License: [AGPL-3.0](LICENSE)

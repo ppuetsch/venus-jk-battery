@@ -137,3 +137,43 @@ def test_alarme_aller_packs_mit_der_hoechsten_stufe() -> None:
     anlage.messungen[NEU_MB31] = replace(RUHIG, alarme={"LowSoc": 2, "HighVoltage": 2})
 
     assert anlage.laufen(1).alarme == {"LowSoc": 2, "HighVoltage": 2}
+
+
+def test_zwei_verstummte_packs_halten_das_entladen_nicht_auf() -> None:
+    """Am 24.12.2026 waren zwei Datenstecker zwei Stunden lang abgezogen. Venus sperrte Laden und Entladen."""
+    anlage = Anlage()
+    anlage.strom(-60)
+    anlage.laufen(120)
+    anlage.stumm = {NEU_MB31, NEU_LF304}
+
+    stand = anlage.laufen(7200)
+
+    assert stand.lage.stumme.keys() == {NEU_MB31, NEU_LF304}
+    assert stand.strom == pytest.approx(-60)
+    assert stand.entladegrenze == pytest.approx(150)
+    assert stand.ladegrenze == 0
+
+
+def test_kurze_messabweichung_macht_aus_einem_getrennten_pack_kein_verbundenes() -> None:
+    """Victron und die BMS messen nicht gleichzeitig, bei Lastwechseln weichen sie kurz bis 9 A ab."""
+    anlage = Anlage()
+    anlage.stumm = anlage.getrennt = {NEU_MB31}
+    anlage.strom(90)
+    anlage.laufen(120)
+
+    anlage.abweichung_am_victron = 9
+    assert anlage.laufen(2).lage.getrennte == {NEU_MB31}
+    assert anlage.laufen(60).lage.getrennte == set()
+
+
+def test_verstummt_ein_weiteres_pack_beginnt_die_beobachtung_neu() -> None:
+    anlage = Anlage()
+    anlage.stumm = {NEU_MB31}
+    anlage.strom(90)
+    anlage.laufen(120)
+    anlage.getrennt = {NEU_MB31, NEU_LF304}
+    anlage.strom(90)
+    anlage.stumm = {NEU_MB31, NEU_LF304}
+
+    assert anlage.laufen(60).lage.stumme.keys() == {NEU_MB31, NEU_LF304}
+    assert anlage.laufen(60).lage.getrennte == {NEU_MB31, NEU_LF304}

@@ -23,8 +23,9 @@ class Portattrappe:
         self._eingang = b"Reste der letzten Antwort"
         self.gesendet: list[bytes] = []
 
-    def reset_input_buffer(self) -> None:
-        self._eingang = b""
+    @property
+    def in_waiting(self) -> int:
+        return len(self._eingang)
 
     def write(self, daten: bytes) -> None:
         self.gesendet.append(daten)

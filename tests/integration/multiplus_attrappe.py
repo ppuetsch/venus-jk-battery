@@ -11,8 +11,8 @@ STROM = 0.0
 def main() -> None:
     DBusGMainLoop(set_as_default=True)
     dienst = VeDbusService("com.victronenergy.vebus.attrappe", register=False)
-    dienst.add_path("/Dc/0/Voltage", SPANNUNG)
-    dienst.add_path("/Dc/0/Current", STROM)
+    dienst.add_path("/Dc/0/Voltage", SPANNUNG, writeable=True)
+    dienst.add_path("/Dc/0/Current", STROM, writeable=True)
     dienst.register()
     GLib.MainLoop().run()
 
