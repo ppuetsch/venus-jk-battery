@@ -29,4 +29,17 @@ docker run --rm -v "$PWD:/repo:ro" venus-jk-battery-test
 
 Mutation tests run on GitHub Actions; locally they need Linux: `uv run --with mutmut==3.10.0 mutmut run`.
 
+## Comparing with the old driver
+
+The new driver can be checked against real data without installing it. Record on the GX device, both at the same time,
+then replay the telegrams on a PC:
+
+```sh
+ssh root@venus 'nice -n 19 python3 - --dauer 600 ttyUSB1 ttyUSB2 ttyUSB3' < werkzeuge/usb_mitschnitt.py > new.jsonl &
+ssh root@venus 'nice -n 19 python3 - --dauer 600' < werkzeuge/venus_werte.py > old.jsonl
+PYTHONPATH=src uv run python werkzeuge/vergleich.py new.jsonl old.jsonl
+```
+
+Recordings contain serial numbers and the BMS password. Do not publish them.
+
 License: [AGPL-3.0](LICENSE)

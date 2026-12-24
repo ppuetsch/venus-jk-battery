@@ -1,6 +1,6 @@
 """Spielt einen Mitschnitt durch die Fachlogik und zeigt, was der neue Treiber gemeldet hätte.
 
-Aufruf: python werkzeuge/wiedergabe.py <mitschnitt.jsonl> <kalibrierversuch.jsonl>
+Aufruf: PYTHONPATH=src python werkzeuge/wiedergabe.py <mitschnitt.jsonl> <kalibrierversuch.jsonl>
 Der zweite Mitschnitt liefert Spannung und Strom des MultiPlus.
 """
 
@@ -18,6 +18,7 @@ from venus_jk_battery.packs import Pack, pack_erkennen
 AUSGABE_ALLE_SEKUNDEN = 15
 
 type Zeitpunkt = float
+type Portname = str
 type Zeile = dict[str, object]
 type Victronverlauf = list[tuple[Zeitpunkt, Victronwerte]]
 
@@ -26,15 +27,21 @@ def zeilen(datei: Path) -> list[Zeile]:
     return [json.loads(zeile) for zeile in datei.read_text(encoding="utf-8").splitlines()]
 
 
-def empfangene_messungen(datei: Path) -> Iterator[Empfang]:
-    """Der Mitschnitt enthält eine Antwort in mehreren Stücken, sie endet mit der nächsten Anfrage."""
-    stuecke: dict[str, bytes] = {}
+def empfangene_messungen(datei: Path) -> Iterator[tuple[Portname, Empfang]]:
+    """Der Mitschnitt enthält eine Antwort in mehreren Stücken, sie endet mit der nächsten Anfrage. Als Zeitpunkt
+    zählt wie im Treiber die Anfrage, zu der sie gehört."""
+    stuecke: dict[Portname, bytes] = {}
+    angefragt: dict[Portname, Zeitpunkt] = {}
     for zeile in zeilen(datei):
         port, daten = str(zeile["port"]), bytes.fromhex(str(zeile["daten"]))
         if zeile["richtung"] == "antwort":
             stuecke[port] = stuecke.get(port, b"") + daten
-        elif antwort := stuecke.pop(port, b""):
-            yield from _empfang(antwort, float(str(zeile["zeit"])))
+            continue
+        if port in angefragt and port in stuecke:
+            for empfang in _empfang(stuecke[port], angefragt[port]):
+                yield port, empfang
+        stuecke.pop(port, None)
+        angefragt[port] = float(str(zeile["zeit"]))
 
 
 def _empfang(antwort: bytes, zeitpunkt: Zeitpunkt) -> Iterator[Empfang]:
@@ -86,7 +93,8 @@ def ausgeben(stand: Batteriestand) -> None:
 def main() -> None:
     mitschnitt, kalibrierversuch = map(Path, sys.argv[1:])
     verlauf = victronverlauf(kalibrierversuch)
-    for nummer, stand in enumerate(staende(empfangene_messungen(mitschnitt), verlauf)):
+    messungen = (empfang for _, empfang in empfangene_messungen(mitschnitt))
+    for nummer, stand in enumerate(staende(messungen, verlauf)):
         if nummer % AUSGABE_ALLE_SEKUNDEN == 0:
             ausgeben(stand)
 
