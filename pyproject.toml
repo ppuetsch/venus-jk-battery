@@ -6,7 +6,13 @@ requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 
 [dependency-groups]
-dev = ["hypothesis", "mypy", "pytest", "ruff"]
+dev = [
+    "hypothesis",
+    "mypy",
+    "pytest",
+    "ruff",
+    "types-pyserial>=3.5.0.20261223",
+]
 
 [tool.ruff]
 line-length = 120

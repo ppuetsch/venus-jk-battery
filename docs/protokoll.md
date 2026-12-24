@@ -1,0 +1,34 @@
+# JK-BMS: Was über das Protokoll bekannt ist
+
+Gilt für die Hardware 11.XW (Software 11.25) und 11.XA (Software 11.48) am seriellen Anschluss mit
+115200 Baud. Stand: 2026-12-24.
+
+## Quellen
+
+- [Herstellerbeschreibung V2.5, Englisch](http://www.jk-bms.com/en/Upload/2023-12-05/1702131628.pdf):
+  Rahmen, Befehle und Feldkennungen
+- [Feldliste im Projekt syssi/esphome-jk-bms](https://github.com/syssi/esphome-jk-bms/blob/main/docs/protocol-design-uart-ttl-gps-port.md)
+- [Modbus-Beschreibung V1.0 für Firmware 11.36](https://www.jkbms.net/downloads/files/jk-bms-com-archive-2026.09/JKBMS-RS485-Modbus-Protocol-V1.0-Firmware-V11.36.pdf)
+
+## Gemessen
+
+| Frage | Ergebnis | Geprüft an |
+|---|---|---|
+| Einzelnes Feld lesen (Befehl `0x03`) | funktioniert, 22 bis 70 statt 291 Byte | 11.25 und 11.48 |
+| Modbus auf diesem Anschluss (Adresse 1) | keine Antwort | 11.25 und 11.48 |
+| Abfragen im Abstand von 100 ms | 150 von 150 beantwortet | 11.48 |
+| Neuer Strommesswert | etwa alle 0,67 s | 11.48 |
+| Auflösung des Stroms | etwa 0,2 A, obwohl in 0,01 A übertragen | 11.25 und 11.48 |
+| Feld `0x89` | geladene Ah über die Lebensdauer (Zyklen × Kapazität), nicht die Restladung | 11.25 und 11.48 |
+
+Häufiger als etwa alle 0,7 s abzufragen, bringt also keine neuen Stromwerte.
+
+## Nicht anfassen
+
+`0xBB` (Neustart), `0xBC` (Werksreset), `0xBD` (Firmware-Update) sowie `0xBE` und `0xBF` lösen Aktionen
+aus oder sind nur schreibbar. `werkzeuge/leseanfragen.py` lehnt sie ab und kennt keine Schreibbefehle.
+
+## Firmware
+
+Der Hersteller veröffentlicht Firmware nur für die PB-Serie, nicht für 11.x. Die Dateien PB1A V19.31, PB1A
+V19.36 und PBD6A V22.07 sind durchgehend verschlüsselt (Entropie 7,997 Bit je Byte).
