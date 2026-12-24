@@ -16,12 +16,23 @@ Gilt für die Hardware 11.XW (Software 11.25) und 11.XA (Software 11.48) am seri
 |---|---|---|
 | Einzelnes Feld lesen (Befehl `0x03`) | funktioniert, 22 bis 70 statt 291 Byte | 11.25 und 11.48 |
 | Modbus auf diesem Anschluss (Adresse 1) | keine Antwort | 11.25 und 11.48 |
+| Undokumentierte Felder `0x88`, `0x8D`, `0xC1` bis `0xFF` | gibt es nicht: überall dieselbe leere Antwort aus 20 Byte ohne Feld | 11.48 |
 | Abfragen im Abstand von 100 ms | 150 von 150 beantwortet | 11.48 |
 | Neuer Strommesswert | etwa alle 0,67 s | 11.48 |
 | Auflösung des Stroms | etwa 0,2 A, obwohl in 0,01 A übertragen | 11.25 und 11.48 |
 | Feld `0x89` | geladene Ah über die Lebensdauer (Zyklen × Kapazität), nicht die Restladung | 11.25 und 11.48 |
 
 Häufiger als etwa alle 0,7 s abzufragen, bringt also keine neuen Stromwerte.
+
+## Bluetooth LE
+
+Laut [syssi](https://github.com/syssi/esphome-jk-bms/blob/main/docs/protocol-design-ble.md) sprechen Geräte ab
+Software 11 dort das Protokoll `JK02_32S`. Es überträgt mehr als der serielle Anschluss: Strom in 1 mA,
+Temperaturen in 0,1 °C, Zellwiderstände, Restkapazität, Balancer-Strom und zusätzliche Alarme, etwa für
+Kurzschluss. An diesen Packs ist das noch nicht geprüft.
+
+`werkzeuge/ble_empfaenger` ist eine Einmal-Firmware dafür, für ein ESP32-S3-Board mit ESPAltherma. Sie sendet
+nur die Leseabfragen `0x96` und `0x97`. Achtung: Die Antworten enthalten Gerätepasswörter und Seriennummer.
 
 ## Nicht anfassen
 

@@ -10,3 +10,6 @@ mutants/
 
 # Rohaufzeichnungen enthalten Seriennummern und bleiben lokal.
 /aufzeichnungen/
+
+# Firmware-Builds
+.pio/
