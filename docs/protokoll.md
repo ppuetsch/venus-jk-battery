@@ -26,10 +26,21 @@ Häufiger als etwa alle 0,7 s abzufragen, bringt also keine neuen Stromwerte.
 
 ## Bluetooth LE
 
-Laut [syssi](https://github.com/syssi/esphome-jk-bms/blob/main/docs/protocol-design-ble.md) sprechen Geräte ab
-Software 11 dort das Protokoll `JK02_32S`. Es überträgt mehr als der serielle Anschluss: Strom in 1 mA,
-Temperaturen in 0,1 °C, Zellwiderstände, Restkapazität, Balancer-Strom und zusätzliche Alarme, etwa für
-Kurzschluss. An diesen Packs ist das noch nicht geprüft.
+Die Packs sprechen dort das Protokoll `JK02_32S`, wie es
+[syssi](https://github.com/syssi/esphome-jk-bms/blob/main/docs/protocol-design-ble.md) beschreibt. Geprüft an
+11.25 und 11.48, gleichzeitig mit dem seriellen Anschluss:
+
+| Größe | Seriell | Bluetooth |
+|---|---|---|
+| Strom | 0,01 A, Nachkommastellen abgeschnitten | 0,001 A, aber dieselben Messstufen von etwa 0,2 A |
+| Temperatur | ganze Grad, **abgeschnitten**: 18,7 °C kommt als 18 an | 0,1 °C |
+| Spannung | 0,01 V | 0,001 V |
+| Ladestand | ganze Prozent | zusätzlich Restkapazität in mAh |
+| Neue Messwerte | auf Anfrage | von selbst etwa alle 0,55 s |
+| Nur hier | | Widerstand je Zellleitung, Balancer-Strom, Alarme für Kurzschluss, Zahl der Einschaltungen |
+
+Die Schutzgrenzen stimmen auf beiden Wegen überein, bis auf abgeschnittene Nachkommastellen. Bluetooth misst
+also nicht genauer, es überträgt nur mehr Stellen und mehr Felder.
 
 `werkzeuge/ble_empfaenger` ist eine Einmal-Firmware dafür, für ein ESP32-S3-Board mit ESPAltherma. Sie sendet
 nur die Leseabfragen `0x96` und `0x97`. Achtung: Die Antworten enthalten Gerätepasswörter und Seriennummer.
