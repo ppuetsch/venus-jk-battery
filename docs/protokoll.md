@@ -44,8 +44,18 @@ Die Packs sprechen dort das Protokoll `JK02_32S`, wie es
 Die Schutzgrenzen stimmen auf beiden Wegen überein, bis auf abgeschnittene Nachkommastellen. Bluetooth misst
 also nicht genauer, es überträgt nur mehr Stellen und mehr Felder.
 
-`werkzeuge/ble_empfaenger` ist eine Einmal-Firmware dafür, für ein ESP32-S3-Board mit ESPAltherma. Sie sendet
-nur die Leseabfragen `0x96` und `0x97`. Achtung: Die Antworten enthalten Gerätepasswörter und Seriennummer.
+`werkzeuge/ble_empfaenger` ist eine Einmal-Firmware dafür, für ein ESP32-S3-Board mit ESPAltherma. Achtung: Die
+Antworten enthalten Gerätepasswörter und Seriennummer. Außer lesen kann sie nur ein Pack trennen oder zuschalten
+und die Hitzesperre setzen. Ein getrenntes Pack schaltet sie nach acht Minuten selbst wieder zu.
+
+## Schreiben
+
+| Weg | Ergebnis | Geprüft |
+|---|---|---|
+| Seriell, Befehl `0x02`, vorher `0x05` ohne Passwort | BMS quittiert, **übernimmt den Wert aber nicht**. Auf `0x05` kommt keine Antwort. Eine Quittung ist also kein Beleg | 11.48 mit Feld `0xB1` |
+| Bluetooth, Register `0x14` und `0x15` (Ladesperre bei Hitze, Zehntelgrad) | übernommen, ohne Passwort | 11.25 und 11.48 |
+
+Die Ladesperre selbst erscheint seriell in Feld `0xA3`, ihre Freigabeschwelle nur über Bluetooth.
 
 ## Nicht anfassen
 

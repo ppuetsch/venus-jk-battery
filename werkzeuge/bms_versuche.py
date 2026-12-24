@@ -47,13 +47,17 @@ class Beobachter:
         self._usbmon = os.open(f"/dev/usbmon{busnummer(port)}", os.O_RDONLY)
 
     def regulaere_antwort_abwarten(self) -> bytes:
+        """Wertet nur Anfragen ab jetzt aus, denn im Puffer können noch veraltete Telegramme liegen."""
+        beginn = time.time()
         antwort = b""
+        anfrage_ist_neu = False
         for ereignis in ereignisse_lesen(self._usbmon, frozenset({self._geraet}), time.monotonic() + GEDULD_SEKUNDEN):
             if ereignis.ist_anfrage_an_bms():
                 antwort = b""
-            elif ereignis.ist_antwort_vom_bms():
+                anfrage_ist_neu = ereignis.zeit >= beginn
+            elif ereignis.ist_antwort_vom_bms() and anfrage_ist_neu:
                 antwort += ereignis.daten
-                if ist_vollstaendig(antwort):
+                if ist_regulaer(antwort):
                     return antwort
         raise SystemExit("Abbruch: keine reguläre Antwort des BMS mehr")
 
@@ -69,12 +73,12 @@ class Beobachter:
         return antwort
 
 
-def ist_vollstaendig(antwort: bytes) -> bool:
+def ist_regulaer(antwort: bytes) -> bool:
+    """Quittungen und Einzelabfragen sind auch gültige Telegramme, enthalten aber nur ein Feld."""
     try:
-        felder_lesen(antwort)
+        return felder_lesen(antwort).keys() >= set(EINSTELLUNGEN)
     except TelegrammUngueltigError:
         return False
-    return True
 
 
 def einstellungen(telegramm: bytes) -> Felder:

@@ -3,11 +3,15 @@
 //
 //   GET  /geraete                               JK-BMS in Reichweite
 //   GET  /mitschnitt?adresse=aa:bb:..&sekunden=10  Benachrichtigungen eines BMS
+//   POST /trennen?adresse=aa:bb:..              Laden und Entladen eines BMS ausschalten
+//   POST /zuschalten?adresse=aa:bb:..           beides wieder einschalten
+//   POST /hitzesperre?adresse=aa:bb:..          Ladesperre bei Hitze auf 55 °C, frei ab 50 °C
 //   POST /zurueck                               ESPAltherma wieder starten
 //
 // Schon beim Start wird ESPAltherma wieder als Startsystem eingetragen. Jeder Absturz oder
-// Stromausfall führt deshalb dorthin zurück, spätestens die Zeitgrenze. An das BMS gehen nur die
-// beiden Leseabfragen aus LESEABFRAGEN.
+// Stromausfall führt deshalb dorthin zurück, spätestens die Zeitgrenze. Geschrieben
+// werden nur die Befehle aus TRENNEN, ZUSCHALTEN und HITZESPERRE, beliebige Register gehen nicht.
+// Bleibt ein BMS getrennt, schaltet das Board es nach ZUSCHALTFRIST_MS von selbst wieder zu.
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -24,11 +28,13 @@
 namespace {
 
 constexpr uint32_t LAUFZEIT_MAX_MS = 60UL * 60UL * 1000UL;
+constexpr uint32_t ZUSCHALTFRIST_MS = 8UL * 60UL * 1000UL;
+constexpr uint32_t ABSTAND_DER_ZUSCHALTVERSUCHE_MS = 15000;
 constexpr uint32_t WLAN_WARTEZEIT_MS = 60UL * 1000UL;
 constexpr uint32_t SUCHZEIT_MS = 8000;
 constexpr uint32_t VERBINDUNGSZEIT_MS = 10000;
 constexpr uint32_t ABBAUZEIT_MS = 3000;
-constexpr uint32_t ABSTAND_DER_ABFRAGEN_MS = 1500;
+constexpr uint32_t ABSTAND_DER_BEFEHLE_MS = 1500;
 constexpr int VERBINDUNGSVERSUCHE = 6;
 constexpr int8_t SENDELEISTUNG_DBM = 9;
 constexpr long MITSCHNITT_MAX_SEKUNDEN = 30;
@@ -40,7 +46,13 @@ constexpr const char* ESPALTHERMA_NVS_SCHLUESSEL = "cfg";
 constexpr uint16_t JK_DIENST = 0xFFE0;
 constexpr uint16_t JK_MERKMAL = 0xFFE1;
 
-using Abfrage = std::array<uint8_t, 20>;
+constexpr uint8_t REGISTER_LADEN = 0x1D;
+constexpr uint8_t REGISTER_ENTLADEN = 0x1E;
+constexpr uint8_t REGISTER_LADESPERRE_HITZE = 0x14;
+constexpr uint8_t REGISTER_LADEFREIGABE_HITZE = 0x15;
+
+using Befehl = std::array<uint8_t, 20>;
+using Befehlsfolge = std::vector<Befehl>;
 
 struct Benachrichtigung {
   uint32_t zeit_ms;
@@ -52,18 +64,37 @@ std::mutex mitschnitt_schutz;
 std::vector<Benachrichtigung> mitschnitt;
 size_t mitschnitt_bytes = 0;
 String fehlerprotokoll;
+String getrenntes_bms;
+uint32_t getrennt_seit_ms = 0;
 
-Abfrage leseabfrage(uint8_t befehl) {
-  Abfrage abfrage{0xAA, 0x55, 0x90, 0xEB, befehl};
-  uint8_t summe = 0;
-  for (size_t index = 0; index < abfrage.size() - 1; index++) {
-    summe += abfrage[index];
+Befehl befehl_bauen(uint8_t kennung, uint8_t laenge, uint32_t wert) {
+  Befehl befehl{0xAA, 0x55, 0x90, 0xEB, kennung, laenge};
+  for (size_t index = 0; index < sizeof(wert); index++) {
+    befehl[6 + index] = wert >> (8 * index);
   }
-  abfrage.back() = summe;
-  return abfrage;
+  uint8_t summe = 0;
+  for (size_t index = 0; index < befehl.size() - 1; index++) {
+    summe += befehl[index];
+  }
+  befehl.back() = summe;
+  return befehl;
 }
 
-const std::array<Abfrage, 2> LESEABFRAGEN = {leseabfrage(0x97), leseabfrage(0x96)};
+Befehl leseabfrage(uint8_t kennung) { return befehl_bauen(kennung, 0, 0); }
+
+Befehl schreibbefehl(uint8_t kennung, uint32_t wert) { return befehl_bauen(kennung, sizeof(wert), wert); }
+
+const Befehl GERAETEINFO_LESEN = leseabfrage(0x97);
+const Befehl EINSTELLUNGEN_LESEN = leseabfrage(0x96);
+
+const Befehlsfolge MITSCHNEIDEN = {GERAETEINFO_LESEN, EINSTELLUNGEN_LESEN};
+const Befehlsfolge TRENNEN = {GERAETEINFO_LESEN, EINSTELLUNGEN_LESEN, schreibbefehl(REGISTER_LADEN, 0),
+                              schreibbefehl(REGISTER_ENTLADEN, 0), EINSTELLUNGEN_LESEN};
+const Befehlsfolge ZUSCHALTEN = {GERAETEINFO_LESEN, EINSTELLUNGEN_LESEN, schreibbefehl(REGISTER_ENTLADEN, 1),
+                                 schreibbefehl(REGISTER_LADEN, 1), EINSTELLUNGEN_LESEN};
+const Befehlsfolge HITZESPERRE = {GERAETEINFO_LESEN, EINSTELLUNGEN_LESEN,
+                                  schreibbefehl(REGISTER_LADEFREIGABE_HITZE, 500),
+                                  schreibbefehl(REGISTER_LADESPERRE_HITZE, 550), EINSTELLUNGEN_LESEN};
 
 bool espaltherma_als_startsystem_eintragen() {
   const esp_partition_t* laufend = esp_ota_get_running_partition();
@@ -147,7 +178,7 @@ void fehler_merken(const char* phase, const NimBLEClient& verbindung) {
 }
 
 // Manche BMS haben zwei Merkmale mit derselben Kennung, eines zum Schreiben und eines zum Melden.
-bool abonnieren_und_abfragen(NimBLEClient& verbindung) {
+bool abonnieren_und_senden(NimBLEClient& verbindung, const Befehlsfolge& befehle) {
   NimBLERemoteService* dienst = verbindung.getService(NimBLEUUID(JK_DIENST));
   if (dienst == nullptr) {
     fehler_merken("Dienst suchen", verbindung);
@@ -170,9 +201,12 @@ bool abonnieren_und_abfragen(NimBLEClient& verbindung) {
     fehler_merken("abonnieren", verbindung);
     return false;
   }
-  for (const Abfrage& abfrage : LESEABFRAGEN) {
-    schreibbar->writeValue(abfrage.data(), abfrage.size(), !schreibbar->canWriteNoResponse());
-    delay(ABSTAND_DER_ABFRAGEN_MS);
+  for (const Befehl& befehl : befehle) {
+    if (!schreibbar->writeValue(befehl.data(), befehl.size(), !schreibbar->canWriteNoResponse())) {
+      fehler_merken("senden", verbindung);
+      return false;
+    }
+    delay(ABSTAND_DER_BEFEHLE_MS);
   }
   return true;
 }
@@ -203,11 +237,11 @@ void verbindung_abbauen(NimBLEClient& verbindung) {
   }
 }
 
-bool verbinden_und_abfragen(NimBLEClient& verbindung, const NimBLEAddress& adresse) {
+bool verbinden_und_senden(NimBLEClient& verbindung, const NimBLEAddress& adresse, const Befehlsfolge& befehle) {
   for (int versuch = 0; versuch < VERBINDUNGSVERSUCHE; versuch++) {
     if (!verbindung.connect(adresse)) {
       fehler_merken("verbinden", verbindung);
-    } else if (abonnieren_und_abfragen(verbindung)) {
+    } else if (abonnieren_und_senden(verbindung, befehle)) {
       return true;
     }
     verbindung_abbauen(verbindung);
@@ -221,26 +255,74 @@ NimBLEClient& einzige_verbindung() {
   return *verbindung;
 }
 
-void mitschnitt_senden() {
-  const NimBLEAddress adresse(webserver.arg("adresse").c_str(), webserver.arg("adresstyp").toInt());
-  const long sekunden = constrain(webserver.arg("sekunden").toInt(), 1L, MITSCHNITT_MAX_SEKUNDEN);
+bool befehle_ausfuehren(const String& adresse, const Befehlsfolge& befehle, uint32_t nachlauf_ms) {
   mitschnitt_leeren();
   fehlerprotokoll = "";
-
   NimBLEClient& verbindung = einzige_verbindung();
-  if (!verbinden_und_abfragen(verbindung, adresse)) {
+  if (!verbinden_und_senden(verbindung, NimBLEAddress(adresse.c_str(), BLE_ADDR_PUBLIC), befehle)) {
+    return false;
+  }
+  delay(nachlauf_ms);
+  verbindung_abbauen(verbindung);
+  return true;
+}
+
+void ergebnis_senden(bool erfolgreich) {
+  if (erfolgreich) {
+    mitschnitt_ausgeben();
+  } else {
     webserver.send(502, "text/plain", fehlerprotokoll);
+  }
+}
+
+void mitschnitt_senden() {
+  const long sekunden = constrain(webserver.arg("sekunden").toInt(), 1L, MITSCHNITT_MAX_SEKUNDEN);
+  ergebnis_senden(befehle_ausfuehren(webserver.arg("adresse"), MITSCHNEIDEN, sekunden * 1000));
+}
+
+// Die Frist beginnt vor dem Senden, denn auch ein abgebrochener Versuch kann schon getrennt haben.
+void trennen() {
+  if (!getrenntes_bms.isEmpty()) {
+    webserver.send(409, "text/plain", "Es ist schon ein BMS getrennt\n");
     return;
   }
-  delay(sekunden * 1000);
-  verbindung_abbauen(verbindung);
-  mitschnitt_ausgeben();
+  getrenntes_bms = webserver.arg("adresse");
+  getrennt_seit_ms = millis();
+  ergebnis_senden(befehle_ausfuehren(getrenntes_bms, TRENNEN, 0));
+}
+
+void zuschalten() {
+  const String adresse = webserver.arg("adresse");
+  const bool erfolgreich = befehle_ausfuehren(adresse, ZUSCHALTEN, 0);
+  if (erfolgreich && adresse == getrenntes_bms) {
+    getrenntes_bms = "";
+  }
+  ergebnis_senden(erfolgreich);
+}
+
+void vergessenes_bms_zuschalten() {
+  if (getrenntes_bms.isEmpty() || millis() - getrennt_seit_ms < ZUSCHALTFRIST_MS) {
+    return;
+  }
+  if (befehle_ausfuehren(getrenntes_bms, ZUSCHALTEN, 0)) {
+    getrenntes_bms = "";
+  } else {
+    delay(ABSTAND_DER_ZUSCHALTVERSUCHE_MS);
+  }
 }
 
 void webserver_starten() {
   webserver.on("/geraete", HTTP_GET, geraete_senden);
   webserver.on("/mitschnitt", HTTP_GET, mitschnitt_senden);
+  webserver.on("/trennen", HTTP_POST, trennen);
+  webserver.on("/zuschalten", HTTP_POST, zuschalten);
+  webserver.on("/hitzesperre", HTTP_POST,
+               [] { ergebnis_senden(befehle_ausfuehren(webserver.arg("adresse"), HITZESPERRE, 0)); });
   webserver.on("/zurueck", HTTP_POST, [] {
+    if (!getrenntes_bms.isEmpty()) {
+      webserver.send(409, "text/plain", "Erst das getrennte BMS zuschalten\n");
+      return;
+    }
     webserver.send(200, "text/plain", "Starte ESPAltherma\n");
     neu_starten();
   });
@@ -261,7 +343,8 @@ void setup() {
 
 void loop() {
   webserver.handleClient();
-  if (millis() > LAUFZEIT_MAX_MS) {
+  vergessenes_bms_zuschalten();
+  if (getrenntes_bms.isEmpty() && millis() > LAUFZEIT_MAX_MS) {
     neu_starten();
   }
   delay(5);
