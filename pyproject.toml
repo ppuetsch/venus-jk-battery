@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Victron Venus OS driver for parallel LiFePO4 packs with JK BMS"
 requires-python = ">=3.12"
 license = "AGPL-3.0-only"
+dependencies = ["pyserial>=3.5"]
 
 [dependency-groups]
 dev = [
@@ -30,12 +31,12 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 strict = true
 python_version = "3.12"
 platform = "linux"
-mypy_path = "src:werkzeuge"
+mypy_path = "src:werkzeuge:tests"
 explicit_package_bases = true
 files = ["src", "werkzeuge", "tests"]
 
 [[tool.mypy.overrides]]
-module = "dbus"
+module = ["dbus.*", "gi.*", "vedbus"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

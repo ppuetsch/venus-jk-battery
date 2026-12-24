@@ -1,5 +1,7 @@
 import pytest
-from leseanfragen import GEFAEHRLICHE_KENNUNGEN, alles_lesen, feld_lesen, modbus_crc, modbus_register_lesen
+from leseanfragen import GEFAEHRLICHE_KENNUNGEN, feld_lesen, modbus_crc, modbus_register_lesen
+
+from venus_jk_battery.leseanfrage import alles_lesen
 
 ANFRAGE_DES_ALTEN_TREIBERS = bytes.fromhex("4e5700130000000006030000000000006800000129")
 MODBUS_BEISPIEL_AUS_DER_HERSTELLERDOKU = bytes.fromhex("010300050002d40a")
