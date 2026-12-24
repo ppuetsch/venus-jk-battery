@@ -2,6 +2,44 @@
 
 Victron Venus OS driver for parallel LiFePO4 packs with JK BMS, presented to the system as one battery.
 
-**Status:** under construction, not usable yet.
+**Status:** under construction. The driver runs in tests against recorded telegrams and a private D-Bus, but has not
+been installed on a Venus device yet.
+
+It is written for one specific installation: three packs in parallel, three USB adapters, fixed limits. Do not use it
+for other batteries without changing `packs.py` and `stromgrenzen.py`.
+
+## Documentation (German)
+
+- [Decisions and their reasons](docs/fachlogik.md): limits, failure handling, voltages
+- [What is known about the JK BMS protocol](docs/protokoll.md)
+
+## Development
+
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+```
+
+The tests in `tests/integration` start the real driver on simulated serial ports and a private D-Bus, then unplug
+adapters, silence packs and kill processes:
+
+```sh
+docker build -t venus-jk-battery-test tests/integration
+docker run --rm -v "$PWD:/repo:ro" venus-jk-battery-test
+```
+
+Mutation tests run on GitHub Actions; locally they need Linux: `uv run --with mutmut==3.10.0 mutmut run`.
+
+## Comparing with the old driver
+
+The new driver can be checked against real data without installing it. Record on the GX device, both at the same time,
+then replay the telegrams on a PC:
+
+```sh
+ssh root@venus 'nice -n 19 python3 - --dauer 600 ttyUSB1 ttyUSB2 ttyUSB3' < werkzeuge/usb_mitschnitt.py > new.jsonl &
+ssh root@venus 'nice -n 19 python3 - --dauer 600' < werkzeuge/venus_werte.py > old.jsonl
+PYTHONPATH=src uv run python werkzeuge/vergleich.py new.jsonl old.jsonl
+```
+
+Recordings contain serial numbers and the BMS password. Do not publish them.
 
 License: [AGPL-3.0](LICENSE)
