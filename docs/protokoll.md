@@ -20,6 +20,8 @@ Gilt für die Hardware 11.XW (Software 11.25) und 11.XA (Software 11.48) am seri
 | Abfragen im Abstand von 100 ms | 150 von 150 beantwortet | 11.48 |
 | Neuer Strommesswert | etwa alle 0,67 s | 11.48 |
 | Auflösung des Stroms | etwa 0,2 A, obwohl in 0,01 A übertragen | 11.25 und 11.48 |
+| Feld `0xAD` | Kalibrierfaktor des Stroms in Tausendsteln, derselbe Wert steht im BLE-Rahmen mit den Messwerten ab Byte 218 | 11.25 und 11.48 |
+| Packspannung | entspricht der Summe der Zellspannungen auf 8 mV genau | 11.25 und 11.48 |
 | Feld `0x89` | geladene Ah über die Lebensdauer (Zyklen × Kapazität), nicht die Restladung | 11.25 und 11.48 |
 
 Häufiger als etwa alle 0,7 s abzufragen, bringt also keine neuen Stromwerte.
