@@ -34,6 +34,10 @@ mypy_path = "src:werkzeuge"
 explicit_package_bases = true
 files = ["src", "werkzeuge", "tests"]
 
+[[tool.mypy.overrides]]
+module = "dbus"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 pythonpath = ["src", "werkzeuge"]
 testpaths = ["tests"]

@@ -54,8 +54,23 @@ und die Hitzesperre setzen. Ein getrenntes Pack schaltet sie nach acht Minuten s
 |---|---|---|
 | Seriell, Befehl `0x02`, vorher `0x05` ohne Passwort | BMS quittiert, **übernimmt den Wert aber nicht**. Auf `0x05` kommt keine Antwort. Eine Quittung ist also kein Beleg | 11.48 mit Feld `0xB1` |
 | Bluetooth, Register `0x14` und `0x15` (Ladesperre bei Hitze, Zehntelgrad) | übernommen, ohne Passwort | 11.25 und 11.48 |
+| Bluetooth, Register `0x1D` und `0x1E` (Laden und Entladen, 0 oder 1) | übernommen, ohne Passwort. Der Schaltzustand in Feld `0x8C` folgt binnen 1 bis 4 Sekunden | 11.25 und 11.48 |
 
 Die Ladesperre selbst erscheint seriell in Feld `0xA3`, ihre Freigabeschwelle nur über Bluetooth.
+
+## Genauigkeit der Strommessung
+
+`werkzeuge/kalibrier_versuch.py` lädt mit etwa 80 A und vergleicht die Packs mit dem MultiPlus, erst alle, dann
+ohne je ein Pack. Mittelwerte über zwei Minuten:
+
+| Lage | MultiPlus | Alt LF304 | Neu MB31 | Neu LF304 | MultiPlus gegen Summe |
+|---|---|---|---|---|---|
+| alle Packs | 83,67 A | 27,47 A | 29,22 A | 27,40 A | −0,5 % |
+| ohne Neu MB31 | 83,08 A | 41,47 A | getrennt | 42,46 A | −1,0 % |
+| ohne Alt LF304 | 80,36 A | getrennt | 43,25 A | 37,43 A | −0,4 % |
+
+Daraus folgen Korrekturfaktoren von 0,994 (Alt LF304), 1,005 (Neu MB31) und 0,986 (Neu LF304), statistisch auf
+0,5 bis 0,7 % genau. Dazu kommt die unbekannte Toleranz des MultiPlus. Eine Korrektur lohnt sich nicht.
 
 ## Nicht anfassen
 
