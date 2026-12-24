@@ -12,11 +12,13 @@ STUMM_NACH: Sekunden = 5
 
 BEOBACHTUNGSZEIT: Sekunden = 60
 ZEITKONSTANTE: Sekunden = 20
-"""Victron und die BMS messen nicht gleichzeitig. Bei schnellen Wechseln weichen sie bis 9 A ab, im Mittel unter 1 A."""
+"""Victron und die BMS messen nicht gleichzeitig. Bei schnellen Wechseln weichen sie bis 19 A ab, geglättet bis
+2,1 A."""
 
 VERBORGENER_STROM_AB: Ampere = 3
-GESAMTSTROM_FUER_URTEIL_AB: Ampere = 15
-"""Ein Pack trägt etwa ein Drittel. Unter 15 A Gesamtstrom geht sein Anteil in der Messabweichung unter."""
+GESAMTSTROM_FUER_URTEIL_AB: Ampere = 25
+"""Ein Pack trägt mindestens 30 %, hier 7,5 A. Auch bei doppelt so großer Abweichung wie gemessen (4,2 A)
+bleiben davon 3,3 A, also mehr als VERBORGENER_STROM_AB."""
 
 
 @dataclass(frozen=True)

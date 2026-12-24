@@ -2,7 +2,13 @@ from dataclasses import replace
 
 import pytest
 from bausteine import RUHIG
-from vergleich import VERGLEICHBARE_WERTE, Altmeldung, abweichungen_beim_dekodieren
+from vergleich import (
+    VERGLEICHBARE_WERTE,
+    Altmeldung,
+    abweichungen_beim_dekodieren,
+    folgt_auf_pause,
+    pausen,
+)
 
 from venus_jk_battery.lage import Empfang
 from venus_jk_battery.messung import Messung
@@ -34,3 +40,13 @@ def test_abweichung_faellt_auf(messung: Messung, pfad: str) -> None:
 
 def test_veraltetes_telegramm_wird_nicht_verglichen() -> None:
     assert abweichende_pfade(replace(RUHIG, strom=0.2), meldezeit=110) == []
+
+
+def test_pause_ohne_jede_antwort_faellt_auf() -> None:
+    empfangene = [Empfang(RUHIG, zeitpunkt) for zeitpunkt in (100, 101, 112, 113)]
+    assert pausen(empfangene) == [(101, 112)]
+
+
+@pytest.mark.parametrize(("zeitpunkt", "betroffen"), [(101, False), (112, True), (232, True), (233, False)])
+def test_takte_nach_einer_pause_zaehlen_nicht(zeitpunkt: float, betroffen: bool) -> None:
+    assert folgt_auf_pause(zeitpunkt, [(101, 112)]) is betroffen

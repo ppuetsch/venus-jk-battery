@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 import pytest
-from bausteine import ALT_LF304, NEU_LF304, NEU_MB31, PACKS, RUHIG, Anlage
+from bausteine import ALT_LF304, NEU_LF304, NEU_MB31, PACKS, RUHIG, Anlage, mit_strom
 
 
 def test_gesunde_anlage_ist_eine_batterie() -> None:
@@ -155,7 +155,7 @@ def test_zwei_verstummte_packs_halten_das_entladen_nicht_auf() -> None:
 
 
 def test_kurze_messabweichung_macht_aus_einem_getrennten_pack_kein_verbundenes() -> None:
-    """Victron und die BMS messen nicht gleichzeitig, bei Lastwechseln weichen sie kurz bis 9 A ab."""
+    """Victron und die BMS messen nicht gleichzeitig, bei Lastwechseln weichen sie kurz bis 19 A ab."""
     anlage = Anlage()
     anlage.stumm = anlage.getrennt = {NEU_MB31}
     anlage.strom(90)
@@ -164,6 +164,21 @@ def test_kurze_messabweichung_macht_aus_einem_getrennten_pack_kein_verbundenes()
     anlage.abweichung_am_victron = 9
     assert anlage.laufen(2).lage.getrennte == {NEU_MB31}
     assert anlage.laufen(60).lage.getrennte == set()
+
+
+@pytest.mark.parametrize("gesamtstrom", [*range(-60, 0, 5), *range(5, 65, 5)])
+@pytest.mark.parametrize("abweichung", [-4.2, 4.2])
+def test_doppelte_messabweichung_laesst_kein_verbundenes_pack_getrennt_erscheinen(
+    gesamtstrom: int, abweichung: float
+) -> None:
+    """Gemessen sind höchstens 2,1 A geglättet und mindestens 30 % Stromanteil je Pack."""
+    anlage = Anlage()
+    for pack, anteil in {ALT_LF304: 0.35, NEU_MB31: 0.30, NEU_LF304: 0.35}.items():
+        anlage.messungen[pack] = mit_strom(anteil * gesamtstrom)
+    anlage.stumm = {NEU_MB31}
+    anlage.abweichung_am_victron = abweichung
+
+    assert anlage.laufen(120).lage.getrennte == set()
 
 
 def test_verstummt_ein_weiteres_pack_beginnt_die_beobachtung_neu() -> None:

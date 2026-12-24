@@ -7,18 +7,22 @@ gleichen Zeit aufgenommen. Beide Treiber sehen so dieselben Telegramme.
 
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
 from wiedergabe import Portname, Victronverlauf, Zeile, Zeitpunkt, empfangene_messungen, staende, zeilen
 
 from venus_jk_battery.batterie import Batteriestand
-from venus_jk_battery.lage import Empfang, Victronwerte
+from venus_jk_battery.glaettung import Glaettung
+from venus_jk_battery.lage import STUMM_NACH, ZEITKONSTANTE, Empfang, Victronwerte
 from venus_jk_battery.messung import Messung
 
 type Pfad = str
+type Pause = tuple[Zeitpunkt, Zeitpunkt]
 
 ALTERSGRENZE_SEKUNDEN = 4
 """So alt darf das Telegramm sein, aus dem der abgelöste Treiber seinen gemeldeten Wert hat."""
@@ -27,6 +31,8 @@ ANLAUFZEIT_SEKUNDEN = 120
 """Bis dahin steigen die Grenzen des neuen Treibers von null an und seine Messung der Stromanteile läuft."""
 MASSGEBLICHE_INSTANZ = 1
 """Venus wendet nur die Grenzen dieses Packs an (BmsInstance)."""
+NACHWIRKUNG_EINER_PAUSE_SEKUNDEN = 120
+"""So lange steigen die Grenzen nach einer Pause wieder an."""
 
 VERGLEICHBARE_WERTE: dict[Pfad, Callable[[Messung], float]] = {
     "Dc/0/Voltage": lambda messung: messung.spannung,
@@ -97,6 +103,27 @@ def abweichungen_beim_dekodieren(
     return geprueft, abweichungen
 
 
+def pausen(empfangene: Iterable[Empfang]) -> list[Pause]:
+    """Der abgelöste Treiber fragt Home Assistant ohne Zeitlimit und steht, solange das Netz stockt. Ohne seine
+    Anfragen fehlen die Antworten aller Packs. Der neue Treiber fragt selbst und hätte sie bekommen."""
+    zeitpunkte = sorted(empfang.zeitpunkt for empfang in empfangene)
+    return [(letzte, naechste) for letzte, naechste in pairwise(zeitpunkte) if naechste - letzte > STUMM_NACH]
+
+
+def folgt_auf_pause(zeitpunkt: Zeitpunkt, alle_pausen: Iterable[Pause]) -> bool:
+    return any(beginn < zeitpunkt <= ende + NACHWIRKUNG_EINER_PAUSE_SEKUNDEN for beginn, ende in alle_pausen)
+
+
+def eingeschwungene_staende(empfangene: list[Empfang], verlauf: Victronverlauf) -> list[Batteriestand]:
+    ab = empfangene[0].zeitpunkt + ANLAUFZEIT_SEKUNDEN
+    alle_pausen = pausen(empfangene)
+    return [
+        stand
+        for stand in staende(iter(empfangene), verlauf)
+        if stand.lage.jetzt >= ab and not folgt_auf_pause(stand.lage.jetzt, alle_pausen)
+    ]
+
+
 def victronverlauf(meldungen: Iterable[Altmeldung]) -> Victronverlauf:
     return [
         (meldung.zeit, Victronwerte(meldung.zahl("Dc/0/Voltage"), meldung.zahl("Dc/0/Current")))
@@ -130,14 +157,32 @@ def batterie_ausgeben(neue: list[Batteriestand], alte: list[Altmeldung], victron
     print(f"  Ladestand neu         {spanne((stand.ladestand for stand in neue), '%')}")
     print(f"  Ladestand MultiPlus   {spanne((meldung.zahl('Soc') for meldung in victron), '%')}")
     print(f"  Strom Packs - Victron {spanne(map(stromunterschied, neue), 'A')}")
+    print(f"  dasselbe geglättet    {spanne(geglaettete_stromunterschiede(neue), 'A')}")
     print(f"  Spannung Victron-neu  {spanne(map(spannungsunterschied, neue), 'V')}")
     print(f"  Alarme neu            {dict(Counter(name for stand in neue for name in stand.alarme)) or 'keine'}")
     print(f"  Sekunden mit fehlendem Pack: {sum(not stand.lage.alle_antworten() for stand in neue)} von {len(neue)}")
 
 
+def pausen_ausgeben(alle_pausen: list[Pause]) -> None:
+    print("Pausen des abgelösten Treibers, danach nicht mitgezählt")
+    for beginn, ende in alle_pausen:
+        print(f"  {datetime.fromtimestamp(beginn):%H:%M:%S} für {ende - beginn:.0f} s")
+
+
 def stromunterschied(stand: Batteriestand) -> float | None:
     strom = stand.lage.victron.strom
     return None if strom is None else stand.lage.sichtbarer_strom - strom
+
+
+def geglaettete_stromunterschiede(staende: Iterable[Batteriestand]) -> Iterator[float]:
+    """Am geglätteten Unterschied erkennt der Treiber, ob ein stummes Pack Strom führt. Antworten alle, ist er
+    reine Messabweichung und muss deutlich unter dem Strom eines Packs bleiben."""
+    glaettung = Glaettung(ZEITKONSTANTE)
+    for stand in staende:
+        unterschied = stromunterschied(stand)
+        if unterschied is not None:
+            glaettung.aufnehmen(stand.lage.jetzt, unterschied)
+            yield glaettung.wert
 
 
 def spannungsunterschied(stand: Batteriestand) -> float | None:
@@ -147,14 +192,17 @@ def spannungsunterschied(stand: Batteriestand) -> float | None:
 
 def main() -> None:
     telegramme, alt = map(Path, sys.argv[1:])
-    empfangene = list(empfangene_messungen(telegramme))
+    je_port = list(empfangene_messungen(telegramme))
+    empfangene = [empfang for _, empfang in je_port]
     meldungen = altmeldungen(alt)
     batterien = [meldung for meldung in meldungen if not meldung.ist_vom_multiplus()]
-    dekodieren_ausgeben(*abweichungen_beim_dekodieren(empfangene, batterien))
-    alle = list(staende((empfang for _, empfang in empfangene), victronverlauf(meldungen)))
-    neue = [stand for stand in alle if stand.lage.jetzt - alle[0].lage.jetzt >= ANLAUFZEIT_SEKUNDEN]
-    massgebliche = [meldung for meldung in batterien if meldung.ist_massgeblich()]
-    batterie_ausgeben(neue, massgebliche, [meldung for meldung in meldungen if meldung.ist_vom_multiplus()])
+    dekodieren_ausgeben(*abweichungen_beim_dekodieren(je_port, batterien))
+    pausen_ausgeben(pausen(empfangene))
+    batterie_ausgeben(
+        eingeschwungene_staende(empfangene, victronverlauf(meldungen)),
+        [meldung for meldung in batterien if meldung.ist_massgeblich()],
+        [meldung for meldung in meldungen if meldung.ist_vom_multiplus()],
+    )
 
 
 if __name__ == "__main__":

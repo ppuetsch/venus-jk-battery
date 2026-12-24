@@ -35,9 +35,13 @@ Einzelne alte Werte weiterzuverwenden, würde niemand bemerken.
 - **Stumm nach 5 s** (gewählt): fünf verpasste Abfragen. Eine einzelne Störung ändert nichts, und eine
   veraltete Packspannung verfälscht die Ladespannung nur kurz (siehe unten).
 - **Strom oder nicht?** Verglichen wird der Strom am MultiPlus mit der Summe der sichtbaren Packs, nach 60 s und
-  geglättet. Ab 3 A Unterschied führt das stumme Pack Strom. Stromlos ist es nur, wenn insgesamt mindestens 15 A
-  fließen und der Unterschied trotzdem kleiner bleibt. Gemessen: Beide Messungen weichen im Mittel weniger als 1 A
-  voneinander ab, bei schnellen Wechseln bis 9 A.
+  geglättet. Ab 3 A Unterschied führt das stumme Pack Strom. Stromlos ist es nur, wenn insgesamt mindestens 25 A
+  fließen und der Unterschied trotzdem kleiner bleibt. Gemessen über drei Stunden, von 35 A Entladen bis 15 A Laden:
+  Beide Messungen weichen im Mittel weniger als 1 A voneinander ab, bei schnellen Wechseln kurz bis 19 A, geglättet
+  bis 2,1 A.
+- **Warum 25 A** (gerechnet): Ein Pack trug nie weniger als 30 % des Stroms, bei 25 A also 7,5 A. Selbst wenn die
+  Messungen doppelt so weit auseinanderliegen wie bisher gemessen (4,2 A), bleiben 3,3 A und damit mehr als die
+  Schwelle von 3 A. Bei 15 A wären es nur 0,3 A, ein großer Lastsprung ließe ein verbundenes Pack stromlos erscheinen.
 - **Im Zweifel verbunden** (gewählt): Im Leerlauf ist kein Urteil möglich. Ein defekter Adapter ist
   wahrscheinlicher als ein abgeschaltetes Pack, und die Annahme führt zur kleineren Ladegrenze.
 - **Ersatzwerte**: Für das stumme Pack gilt das ungünstigste sichtbare Pack, gerechnet mit dem eigenen
@@ -114,7 +118,7 @@ nicht enthalten und nur mit einer Messung unter Last zu finden. Der Preis der Gr
 zusammen immer noch etwa 170 bis 200 A.
 
 Die Regel gilt getrennt für Laden und Entladen, denn ein BMS kann auch nur eine Richtung sperren. Bei einem stummen
-Pack greift sie erst, wenn es nachweislich stromlos ist, also nach etwa einer Minute mit mindestens 15 A. So schnell
+Pack greift sie erst, wenn es nachweislich stromlos ist, also nach etwa einer Minute mit mindestens 25 A. So schnell
 wird das Kabel nicht heiß, seine Zeitkonstante liegt gerechnet bei etwa 9 Minuten.
 
 **Zwei stumme Packs:** Bekannt ist nur ihr gemeinsamer Strom. Hat eines davon zusätzlich intern abgeschaltet, fällt das
@@ -198,6 +202,11 @@ schlimmer: Die Batterie bliebe mit eingefrorenen Werten auf dem Bus. Der Treiber
 geantwortet hat.
 
 Hängt der Treiber, ohne abzustürzen, beendet ihn der Kernel nach 15 s (`signal.alarm`, gewählt).
+
+Der Treiber fragt keine Geräte im Netzwerk. Der abgelöste holte in jeder Abfrage zwei Werte von Home Assistant, ohne
+Zeitlimit. Am 24.12.2026 standen beim Wechsel einer IPv6-Adresse zweimal alle drei Abfragen, 11 s und 20 s lang,
+sehr wahrscheinlich aus diesem Grund.
+Wer Vorgaben aus Home Assistant braucht, setzt sie direkt in Venus.
 
 ## Welche Ausfälle getestet sind
 
