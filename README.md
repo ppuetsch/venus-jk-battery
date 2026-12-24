@@ -43,7 +43,7 @@ ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/umschalten.sh > /tmp/
 `ausschalten.sh` returns to the old driver at any time. The driver logs to `/var/log/venus-jk-battery/current`.
 The USB ports of the adapters are set in `venus/gemeinsam.sh`.
 
-Charging and discharging stop for about a minute while switching. Limits then rise by 3 A per second.
+Charging and discharging stop while switching, for about 15 seconds when it was first done.
 
 ## Comparing with the old driver
 
