@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from venus_jk_battery.ladekennfeld import Ladekennfeld, ladestrom_lf304, ladestrom_mb31
+from venus_jk_battery.entladekennfeld import entladestrom_lf304, entladestrom_mb31
+from venus_jk_battery.kennfeld import Kennfeld
+from venus_jk_battery.ladekennfeld import ladestrom_lf304, ladestrom_mb31
 from venus_jk_battery.messung import Messung
 
 type Packname = str
@@ -16,16 +18,17 @@ class Pack:
     baujahr: str
     gemeldete_kapazitaeten: frozenset[int]
     kapazitaet_ah: float
-    ladekennfeld: Ladekennfeld
+    ladekennfeld: Kennfeld
+    entladekennfeld: Kennfeld
     haengt_direkt_an_der_sammelschiene: bool
 
     def gehoert_zu(self, messung: Messung) -> bool:
         return messung.herstelldatum.startswith(self.baujahr) and messung.kapazitaet in self.gemeldete_kapazitaeten
 
 
-ALT_LF304 = Pack("Alt LF304", "AltLf304", "22", frozenset({304}), 304, ladestrom_lf304, True)
-NEU_MB31 = Pack("Neu MB31", "NeuMb31", "24", frozenset({310, 314}), 314, ladestrom_mb31, True)
-NEU_LF304 = Pack("Neu LF304", "NeuLf304", "24", frozenset({304}), 304, ladestrom_lf304, False)
+ALT_LF304 = Pack("Alt LF304", "AltLf304", "22", frozenset({304}), 304, ladestrom_lf304, entladestrom_lf304, True)
+NEU_MB31 = Pack("Neu MB31", "NeuMb31", "24", frozenset({310, 314}), 314, ladestrom_mb31, entladestrom_mb31, True)
+NEU_LF304 = Pack("Neu LF304", "NeuLf304", "24", frozenset({304}), 304, ladestrom_lf304, entladestrom_lf304, False)
 PACKS = (ALT_LF304, NEU_MB31, NEU_LF304)
 """Das BMS von Neu MB31 steht auf 310 Ah. 314 Ah laut Datenblatt gilt auch, falls das jemand berichtigt."""
 
