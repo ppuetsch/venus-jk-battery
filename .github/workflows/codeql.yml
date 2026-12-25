@@ -10,7 +10,7 @@ permissions:
   security-events: write
 
 jobs:
-  analysieren:
+  analyze:
     name: CodeQL (Python, GitHub Actions)
     runs-on: ubuntu-latest
     steps:

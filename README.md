@@ -2,16 +2,16 @@
 
 Victron Venus OS driver for parallel LiFePO4 packs with JK BMS, presented to the system as one battery.
 
-**Status:** under construction. The driver runs in tests against recorded telegrams and a private D-Bus, but has not
-been installed on a Venus device yet.
+**Status:** in use at one installation since 2026-12-24, without DVCC.
 
 It is written for one specific installation: three packs in parallel, three USB adapters, fixed limits. Do not use it
-for other batteries without changing `packs.py` and `stromgrenzen.py`.
+for other batteries without changing `packs.py` and `current_limits.py`.
 
-## Documentation (German)
+## Documentation
 
-- [Decisions and their reasons](docs/fachlogik.md): limits, failure handling, voltages
-- [What is known about the JK BMS protocol](docs/protokoll.md)
+- [How the driver works](src/venus_jk_battery/README.md): architecture and data flow
+- [Decisions and their reasons](docs/design_decisions.md): limits, failure handling, voltages
+- [What is known about the JK BMS protocol](docs/protocol.md)
 
 ## Development
 
@@ -36,21 +36,21 @@ back is one command.
 
 ```sh
 git archive HEAD src venus | ssh root@venus 'mkdir -p /data/apps/venus-jk-battery && tar x -C /data/apps/venus-jk-battery'
-ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/umschalten.sh > /tmp/umschalten.log 2>&1 &'
+ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/switch_over.sh > /tmp/switch_over.log 2>&1 &'
 ```
 
-`umschalten.sh` switches over and returns to the old driver by itself unless all three packs answer within a minute.
-`ausschalten.sh` returns to the old driver at any time. The driver logs to `/var/log/venus-jk-battery/current`.
-The USB ports of the adapters are set in `venus/gemeinsam.sh`.
+`switch_over.sh` switches over and returns to the old driver by itself unless all three packs answer within a minute.
+`switch_off.sh` returns to the old driver at any time. The driver logs to `/var/log/venus-jk-battery/current`.
+The USB ports of the adapters are set in `venus/common.sh`.
 
 Charging and discharging stop while switching, for about 15 seconds when it was first done.
 
-To update a running driver, unpack the new version next to it. `aktualisieren.sh` swaps the two and returns to the
+To update a running driver, unpack the new version next to it. `update.sh` swaps the two and returns to the
 previous version by itself unless all three packs answer within a minute:
 
 ```sh
-git archive --prefix=neu/ HEAD src venus | ssh root@venus 'cd /data/apps/venus-jk-battery && rm -rf neu && tar x && cp -R neu/venus .'
-ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/aktualisieren.sh > /tmp/aktualisieren.log 2>&1 &'
+git archive --prefix=new/ HEAD src venus | ssh root@venus 'cd /data/apps/venus-jk-battery && rm -rf new && tar x && cp -R new/venus .'
+ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/update.sh > /tmp/update.log 2>&1 &'
 ```
 
 ## Comparing with the old driver
@@ -59,9 +59,9 @@ The new driver can be checked against real data without installing it. Record on
 then replay the telegrams on a PC:
 
 ```sh
-ssh root@venus 'nice -n 19 python3 - --dauer 600 ttyUSB1 ttyUSB2 ttyUSB3' < werkzeuge/usb_mitschnitt.py > new.jsonl &
-ssh root@venus 'nice -n 19 python3 - --dauer 600' < werkzeuge/venus_werte.py > old.jsonl
-PYTHONPATH=src uv run python werkzeuge/vergleich.py new.jsonl old.jsonl
+ssh root@venus 'nice -n 19 python3 - --duration 600 ttyUSB1 ttyUSB2 ttyUSB3' < tools/usb_recording.py > new.jsonl &
+ssh root@venus 'nice -n 19 python3 - --duration 600' < tools/venus_values.py > old.jsonl
+PYTHONPATH=src uv run python tools/compare_drivers.py new.jsonl old.jsonl
 ```
 
 Recordings contain serial numbers and the BMS password. Do not publish them.

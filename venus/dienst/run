@@ -1,5 +1,0 @@
-#!/bin/sh
-exec 2>&1
-. /data/apps/venus-jk-battery/venus/gemeinsam.sh
-# shellcheck disable=SC2086
-PYTHONPATH=/data/apps/venus-jk-battery/src exec python3 -u -m venus_jk_battery $ANSCHLUESSE
