@@ -29,6 +29,22 @@ docker run --rm -v "$PWD:/repo:ro" venus-jk-battery-test
 
 Mutation tests run on GitHub Actions; locally they need Linux: `uv run --with mutmut==3.10.0 mutmut run`.
 
+## Installing on the GX device
+
+The scripts in `venus/` leave `dbus-serialbattery` installed. They only take the USB adapters away from it, so the way
+back is one command.
+
+```sh
+git archive HEAD src venus | ssh root@venus 'mkdir -p /data/apps/venus-jk-battery && tar x -C /data/apps/venus-jk-battery'
+ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/umschalten.sh > /tmp/umschalten.log 2>&1 &'
+```
+
+`umschalten.sh` switches over and returns to the old driver by itself unless all three packs answer within a minute.
+`ausschalten.sh` returns to the old driver at any time. The driver logs to `/var/log/venus-jk-battery/current`.
+The USB ports of the adapters are set in `venus/gemeinsam.sh`.
+
+Charging and discharging stop while switching, for about 15 seconds when it was first done.
+
 ## Comparing with the old driver
 
 The new driver can be checked against real data without installing it. Record on the GX device, both at the same time,

@@ -22,6 +22,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - run: shellcheck --shell=sh --exclude=SC1091,SC2034,SC2154 venus/*.sh venus/dienst/run venus/dienst/log/run
       - run: uv run pytest --cov=src --cov-report=term --cov-report=xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

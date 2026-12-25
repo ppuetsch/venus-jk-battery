@@ -28,7 +28,7 @@ ALTERSGRENZE_SEKUNDEN = 4
 """So alt darf das Telegramm sein, aus dem der abgelöste Treiber seinen gemeldeten Wert hat."""
 TOLERANZ = 0.006
 ANLAUFZEIT_SEKUNDEN = 120
-"""Bis dahin steigen die Grenzen des neuen Treibers von null an und seine Messung der Stromanteile läuft."""
+"""Bis dahin fehlen dem neuen Treiber noch Packs, und seine Messung der Stromanteile läuft an."""
 MASSGEBLICHE_INSTANZ = 1
 """Venus wendet nur die Grenzen dieses Packs an (BmsInstance)."""
 NACHWIRKUNG_EINER_PAUSE_SEKUNDEN = 120
