@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from venus_jk_battery.glaettung import Sekunden
-from venus_jk_battery.ladekennfeld import interpoliert, zulaessiger_ladestrom
+from venus_jk_battery.kennfeld import interpoliert, zulaessiger_strom
 from venus_jk_battery.lage import Lage
 from venus_jk_battery.messung import Ampere, Messung
 from venus_jk_battery.packs import PACKS, Pack
@@ -30,7 +30,8 @@ ENTLADESTOPP_OHNE_ANTWORT_NACH: Sekunden = 300
 
 LADEN_JE_HOECHSTER_ZELLE: Kennlinie = {3.45: 1, 3.50: 0.05, 3.55: 0}
 ENTLADEN_JE_NIEDRIGSTER_ZELLE: Kennlinie = {3.00: 0, 3.05: 0.003, 3.11: 0.02, 3.12: 0.06, 3.13: 1}
-ENTLADEN_JE_TEMPERATUR: Kennlinie = {0: 0, 10: 1, 40: 1, 50: 0}
+ENTLADEN_BEI_HITZE: Kennlinie = {40: 1, 50: 0}
+"""Strenger als das Datenblatt. Für die Kälte gilt dagegen allein das Entladekennfeld."""
 
 STUMME_PACKS: Traeger = "stumme Packs"
 
@@ -143,11 +144,12 @@ def _koennte_unbemerkt_abgeschaltet_sein(lage: Lage) -> bool:
 
 def _zellgrenze(pack: Pack, messung: Messung, richtung: Richtung) -> Ampere:
     if richtung is Richtung.LADEN:
-        nach_datenblatt = RESERVE_ZUM_DATENBLATT * zulaessiger_ladestrom(pack.ladekennfeld, messung)
+        nach_datenblatt = RESERVE_ZUM_DATENBLATT * zulaessiger_strom(pack.ladekennfeld, messung)
         return min(DAUERSTROM_JE_PACK, nach_datenblatt) * _faktor(LADEN_JE_HOECHSTER_ZELLE, messung.hoechste_zelle)
-    nach_temperatur = min(_faktor(ENTLADEN_JE_TEMPERATUR, temperatur) for temperatur in messung.zelltemperaturen)
+    nach_datenblatt = RESERVE_ZUM_DATENBLATT * zulaessiger_strom(pack.entladekennfeld, messung)
+    bei_hitze = min(_faktor(ENTLADEN_BEI_HITZE, temperatur) for temperatur in messung.zelltemperaturen)
     nach_zellspannung = _faktor(ENTLADEN_JE_NIEDRIGSTER_ZELLE, messung.niedrigste_zelle)
-    return DAUERSTROM_JE_PACK * min(nach_temperatur, nach_zellspannung)
+    return min(DAUERSTROM_JE_PACK, nach_datenblatt) * min(bei_hitze, nach_zellspannung)
 
 
 def _geschaetzte_zellgrenze(lage: Lage, richtung: Richtung) -> Ampere:

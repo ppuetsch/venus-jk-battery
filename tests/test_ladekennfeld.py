@@ -5,14 +5,8 @@ from bausteine import RUHIG
 from hypothesis import given
 from hypothesis import strategies as st
 
-from venus_jk_battery.ladekennfeld import (
-    LF304_DAUERLADEN,
-    LF304_LADESTAND,
-    ladestrom_lf304,
-    ladestrom_mb31,
-    moegliche_temperaturen,
-    zulaessiger_ladestrom,
-)
+from venus_jk_battery.kennfeld import moegliche_temperaturen, zulaessiger_strom
+from venus_jk_battery.ladekennfeld import LF304_DAUERLADEN, LF304_LADESTAND, ladestrom_lf304, ladestrom_mb31
 
 TEMPERATUREN = tuple(LF304_DAUERLADEN)
 
@@ -48,23 +42,23 @@ def test_mb31_nach_datenblatt(temperatur: float, p_rate: float) -> None:
     assert ladestrom_mb31(temperatur, 50, 3.2) == pytest.approx(p_rate * 1004.8 / 3.2)
 
 
-@pytest.mark.parametrize(("angezeigt", "moeglich"), [(18, (18, 19)), (-3, (-4, -3)), (0, (-1, 0, 1))])
-def test_abgeschnittene_temperaturen(angezeigt: int, moeglich: tuple[int, ...]) -> None:
+@pytest.mark.parametrize(("angezeigt", "moeglich"), [(18, [18, 19]), (-3, [-4, -3]), (0, [-1, 0, 1])])
+def test_abgeschnittene_temperaturen(angezeigt: int, moeglich: list[int]) -> None:
     assert moegliche_temperaturen(angezeigt) == moeglich
 
 
 def test_mb31_laedt_nicht_wenn_der_fuehler_null_grad_zeigt() -> None:
-    assert zulaessiger_ladestrom(ladestrom_mb31, replace(RUHIG, zelltemperaturen=(0, 5))) == 0
+    assert zulaessiger_strom(ladestrom_mb31, replace(RUHIG, zelltemperaturen=(0, 5))) == 0
 
 
 @pytest.mark.parametrize("temperaturen", [(5, 25), (25, 5)])
 def test_der_unguenstigere_fuehler_gilt(temperaturen: tuple[int, int]) -> None:
     messung = replace(RUHIG, zelltemperaturen=temperaturen)
 
-    assert zulaessiger_ladestrom(ladestrom_lf304, messung) == pytest.approx(0.25 * 304)
+    assert zulaessiger_strom(ladestrom_lf304, messung) == pytest.approx(0.25 * 304)
 
 
 def test_hitze_zaehlt_mit_dem_abgeschnittenen_grad() -> None:
     messung = replace(RUHIG, zelltemperaturen=(59, 59))
 
-    assert zulaessiger_ladestrom(ladestrom_lf304, messung) == pytest.approx(0.28 * 304)
+    assert zulaessiger_strom(ladestrom_lf304, messung) == pytest.approx(0.28 * 304)

@@ -34,3 +34,17 @@ dienst_beenden() {
     sleep 2
     rm -rf "$DIENSTORDNER"
 }
+
+SEKUNDEN_BIS_ZUR_UMKEHR=${SEKUNDEN_BIS_ZUR_UMKEHR:-60}
+
+alle_packs_antworten() {
+    dbus -y com.victronenergy.battery.jkpacks /System/NrOfModulesOnline GetValue 2>/dev/null | grep -qE '(^|= )3$'
+}
+
+auf_alle_packs_warten() {
+    for _ in $(seq "$SEKUNDEN_BIS_ZUR_UMKEHR"); do
+        alle_packs_antworten && return 0
+        sleep 1
+    done
+    return 1
+}

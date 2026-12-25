@@ -69,6 +69,18 @@ class Venus:
         }
         return subprocess.run(["sh", str(self.skripte / skript)], env=umgebung, check=False).returncode  # noqa: S603, S607
 
+    @property
+    def programm(self) -> Path:
+        return self.skripte.parent / "src"
+
+    def fassungen_anlegen(self) -> None:
+        for ordner, fassung in ((self.programm, "alt"), (self.skripte.parent / "neu/src", "neu")):
+            ordner.mkdir(parents=True)
+            (ordner / "fassung").write_text(fassung)
+
+    def laufende_fassung(self) -> str:
+        return (self.programm / "fassung").read_text()
+
     def ist_eingeschaltet(self) -> bool:
         return (self.dienst / "run").exists() and self.udev_regel.exists()
 
@@ -115,3 +127,30 @@ def test_umschalten_kehrt_von_selbst_um_wenn_ein_pack_fehlt(venus: Venus, antwor
     venus.attrappe("dbus", antwort + "\n")
     assert venus.ausfuehren("umschalten.sh") == 1
     assert venus.ist_wie_vorher()
+
+
+def test_aktualisieren_tauscht_nur_bei_gestopptem_dienst(venus: Venus) -> None:
+    venus.fassungen_anlegen()
+    venus.attrappe("dbus", "echo 3\n")
+    venus.attrappe(
+        "svc", f'cat "{venus.programm}/fassung" >> "{venus.wurzel}/aufrufe"; echo >> "{venus.wurzel}/aufrufe"\n'
+    )
+
+    assert venus.ausfuehren("aktualisieren.sh") == 0
+    assert venus.laufende_fassung() == "neu"
+    dienst = venus.dienst
+    assert venus.aufrufe[:5] == [f"svc -d {dienst}", "alt", "sleep 2", f"svc -u {dienst}", "neu"]
+
+
+def test_aktualisieren_kehrt_zur_vorherigen_fassung_zurueck(venus: Venus) -> None:
+    venus.fassungen_anlegen()
+    venus.attrappe("dbus", "echo 2\n")
+
+    assert venus.ausfuehren("aktualisieren.sh") == 1
+    assert venus.laufende_fassung() == "alt"
+    assert venus.aufrufe[-1] == f"svc -u {venus.dienst}"
+
+
+def test_aktualisieren_ohne_neue_fassung_laesst_den_dienst_laufen(venus: Venus) -> None:
+    assert venus.ausfuehren("aktualisieren.sh") == 2
+    assert not (venus.wurzel / "aufrufe").exists()

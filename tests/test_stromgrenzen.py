@@ -10,6 +10,7 @@ from venus_jk_battery.stromgrenzen import Grenzwertrechnung, Stromgrenzen, ladeg
 
 ANTEIL_JE_PACK_BEI_DREI = 0.4
 ANTEIL_JE_PACK_BEI_ZWEIEN = 0.6
+MB31_NACH_DATENBLATT = 0.8 * 0.5 * 1004.8 / 3.32
 
 
 def grenzen(augenblick: Lage) -> Stromgrenzen:
@@ -38,8 +39,8 @@ def test_ausfall_an_der_sammelschiene_senkt_auf_100_ampere_je_pack(pack: Pack, s
     assert (ergebnis.laden, ergebnis.entladen) == pytest.approx((100 / ANTEIL_JE_PACK_BEI_ZWEIEN,) * 2)
 
 
-def test_ausfall_des_mittleren_packs_laesst_135_ampere_je_pack() -> None:
-    erwartet = 135 / ANTEIL_JE_PACK_BEI_ZWEIEN
+def test_ausfall_des_mittleren_packs_laesst_jedem_pack_seine_volle_grenze() -> None:
+    erwartet = MB31_NACH_DATENBLATT / ANTEIL_JE_PACK_BEI_ZWEIEN
 
     assert grenzen(lage(intern_abgeschaltet(NEU_LF304))).entladen == pytest.approx(erwartet)
 
@@ -123,6 +124,30 @@ def test_niedrige_zelle_bremst_das_entladen(zelle: float, anteil: float) -> None
     assert grenzen(lage(packs)).entladen == pytest.approx(min(300, 135 * anteil / ANTEIL_JE_PACK_BEI_DREI))
 
 
+@pytest.mark.parametrize("grad", [-5, 0, 5, 14, 40])
+def test_kaelte_bremst_das_entladen_nicht_mehr(grad: int) -> None:
+    messung = replace(RUHIG, zelltemperaturen=(grad, grad))
+
+    assert grenzen(lage(drei_packs(messung))).entladen == 300
+
+
+def test_strenger_frost_begrenzt_das_entladen_nach_datenblatt() -> None:
+    messung = replace(RUHIG, zelltemperaturen=(-20, -20))
+
+    # Angezeigte −20 °C können bis −21 °C sein.
+    lf304_bei_minus_21 = 0.8 * 304 * (0.5 - 0.025)
+    assert grenzen(lage(drei_packs(messung))).entladen == pytest.approx(
+        min(lf304_bei_minus_21, 0.9 * MB31_NACH_DATENBLATT) / ANTEIL_JE_PACK_BEI_DREI
+    )
+
+
+@pytest.mark.parametrize(("grad", "anteil"), [(45, 0.5), (50, 0)])
+def test_hitze_bremst_das_entladen_wie_bisher(grad: int, anteil: float) -> None:
+    heiss = {ALT_LF304: replace(RUHIG, zelltemperaturen=(25, grad))}
+
+    assert grenzen(lage(drei_packs() | heiss)).entladen == pytest.approx(135 * anteil / ANTEIL_JE_PACK_BEI_DREI)
+
+
 def test_das_unguenstigste_sichtbare_pack_steht_fuer_das_stumme() -> None:
     kalt = replace(RUHIG, zelltemperaturen=(5, 5))
     packs = {ALT_LF304: kalt, NEU_LF304: RUHIG}
@@ -150,4 +175,4 @@ def test_verborgener_strom_zaehlt_als_anteil_der_stummen() -> None:
             lage(packs, jetzt=jetzt, stumme={NEU_MB31: 0}, victron=Victronwerte(spannung=53, strom=-100))
         )
 
-    assert ergebnis.entladen * 0.6 == pytest.approx(135)
+    assert ergebnis.entladen * 0.6 == pytest.approx(MB31_NACH_DATENBLATT)

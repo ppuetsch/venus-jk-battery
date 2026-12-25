@@ -17,7 +17,7 @@ Die Herkunft jeder Zahl steht in der Spalte „Grundlage“:
 | Schicht | Module | Regel |
 |---|---|---|
 | Protokoll | `leseanfrage`, `telegramm`, `messung`, `packs` | Bytes werden Messwerte. Es wird nur gelesen |
-| Fachlogik | `lage`, `stromanteile`, `ladekennfeld`, `stromgrenzen`, `spannung`, `ladestand`, `batterie` | Keine Ein- und Ausgabe. Die Uhrzeit wird übergeben, damit Tests Stunden in Millisekunden abspielen |
+| Fachlogik | `lage`, `stromanteile`, `kennfeld`, `ladekennfeld`, `entladekennfeld`, `stromgrenzen`, `spannung`, `ladestand`, `batterie` | Keine Ein- und Ausgabe. Die Uhrzeit wird übergeben, damit Tests Stunden in Millisekunden abspielen |
 | Venus | `dbus_werte`, `venus` | `dbus_werte` übersetzt nur, `venus` spricht mit dem D-Bus |
 | Ablauf | `anschluss`, `__main__` | Ein Thread je USB-Adapter, damit ein hängender die übrigen nicht aufhält |
 
@@ -150,15 +150,17 @@ Beim Laden trägt Neu LF304 von 90 bis 96 % Ladestand etwa 41 % und darüber etw
 
 Sperrt ein BMS das Laden, laden die übrigen Packs weiter. Der abgelöste Treiber meldete für das Pack 0 A.
 
-## Ladekennfeld
+## Lade- und Entladekennfeld
 
-| Zelle | Quelle | Größe |
-|---|---|---|
-| LF304 | EVE PBRI-LF304-D06-01, Version E, Tabelle 9 | C-Rate nach Temperatur und Ladestand |
-| MB31 | EVE PBRI-MB31-D06-01, Version A, Tabelle 5 | Leistung nach Temperatur, für jeden Ladestand |
+| Zelle | Quelle | Laden | Entladen | Größe |
+|---|---|---|---|---|
+| LF304 | EVE PBRI-LF304-D06-01, Version E | Tabelle 9 | Tabelle 12 | C-Rate nach Temperatur und Ladestand |
+| MB31 | EVE PBRI-MB31-D06-01, Version A | Tabelle 5 | Tabelle 7 | Leistung nach Temperatur, für jeden Ladestand |
+
+Für beide Richtungen gelten dieselben Regeln:
 
 - **20 % Reserve** (festgelegt) für Fehler bei Ladestand, Temperatur und Aufteilung.
-- **Geprüft am 25.12.2026:** Beide Kennfelder stimmen Wert für Wert mit den Datenblättern überein.
+- **Geprüft am 25.12.2026:** Alle Tabellen stimmen Wert für Wert mit den Datenblättern überein.
 - **Interpoliert** (festgelegt). Vorher galt die strengere Nachbarzeile. Bei 20 °C und über 90 % Ladestand war das
   die 10-°C-Zeile, die Ladegrenze fiel dadurch grundlos von 210 auf 88 A.
 - **Spalte „100 %“ fehlt mit Absicht.** Sie verbietet das Laden. Meldet ein BMS zu früh 100 %, käme die Anlage nie
@@ -167,13 +169,22 @@ Sperrt ein BMS das Laden, laden die übrigen Packs weiter. Der abgelöste Treibe
 - **Abgeschnittene Grade** (gemessen): 18,7 °C kommt als 18 an. Gerechnet wird mit beiden Enden, also 18 und 19 °C.
   Bei angezeigten 0 °C kann die Zelle knapp unter null liegen, MB31 darf dann nicht laden.
 
+**Entladen bei Kälte:** Bis zum 25.12.2026 galt die Kennlinie des abgelösten Treibers. Sie senkte die Grenze unter 10 °C
+und sperrte bei 0 °C ganz. Die Datenblätter erlauben bei 0 °C noch 1 C (LF304, ab 20 % Ladestand) und 0,5 P (MB31), das
+sind auch mit 20 % Reserve mindestens 120 A je Pack. LF304 darf unter 10 % Ladestand weniger, bei 5 % und 25 °C noch 92 A.
+Die Spalte „0 %“ fehlt aus demselben Grund wie beim Laden die Spalte „100 %“: Ein falsch gezählter Ladestand soll die
+Batterie nicht sperren. Das Entladeende regelt die Zellspannung.
+
+Neu MB31 darf dadurch auch bei Wärme nur noch etwa 121 statt 135 A abgeben. Bei einem Anteil von 39 % bleiben es für die
+ganze Batterie trotzdem 300 A.
+
 ## Zellspannung und Temperatur
 
 | Regel | Werte | Grundlage |
 |---|---|---|
 | Laden nach höchster Zelle | bis 3,45 V voll, bei 3,50 V 5 %, ab 3,55 V 0 A | übernommen |
 | Entladen nach niedrigster Zelle | ab 3,13 V voll, bei 3,12 V 6 %, ab 3,00 V abwärts 0 A | übernommen |
-| Entladen nach Temperatur | 10 bis 40 °C voll, bei 0 und 50 °C 0 A, dazwischen linear | übernommen |
+| Entladen bei Hitze | bis 40 °C voll, ab 50 °C 0 A, dazwischen linear | übernommen, strenger als das Datenblatt |
 
 Grenzen sinken sofort und steigen mit höchstens 3 A/s, die Ladespannung mit 0,01 V/s (gewählt). Sonst schwingt die
 Regelung: Weniger Strom senkt die Zellspannung, das gibt mehr Strom frei, und die Zellspannung steigt wieder.
@@ -231,6 +242,4 @@ Actions. Nicht abgedeckt sind echte USB-Adapter und das Verhalten von Venus selb
 
 - **Rückkopplung bei Shared Voltage Sense:** Zeigt der MultiPlus nach dem Einschalten die gemeldete Spannung statt
   seiner eigenen, bestätigte sich Regel 2 selbst. Das muss vor dem Einschalten von DVCC geklärt sein.
-- **Entladen bei Kälte:** Die übernommene Kennlinie ist strenger als nötig. Die Datenblätter erlauben bei 0 °C noch 1 C
-  (LF304, ab 20 % Ladestand) und 0,5 P (MB31), der Treiber dagegen 0 A.
 - **Verhalten von Venus mit DVCC**, wenn der Treiber ganz verschwindet.

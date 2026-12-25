@@ -45,6 +45,14 @@ The USB ports of the adapters are set in `venus/gemeinsam.sh`.
 
 Charging and discharging stop while switching, for about 15 seconds when it was first done.
 
+To update a running driver, unpack the new version next to it. `aktualisieren.sh` swaps the two and returns to the
+previous version by itself unless all three packs answer within a minute:
+
+```sh
+git archive --prefix=neu/ HEAD src venus | ssh root@venus 'cd /data/apps/venus-jk-battery && rm -rf neu && tar x && cp -R neu/venus .'
+ssh root@venus 'nohup sh /data/apps/venus-jk-battery/venus/aktualisieren.sh > /tmp/aktualisieren.log 2>&1 &'
+```
+
 ## Comparing with the old driver
 
 The new driver can be checked against real data without installing it. Record on the GX device, both at the same time,
