@@ -26,27 +26,27 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "PLR2004"]
-"werkzeuge/referenz_erzeugen.py" = ["ANN401"]
+"tools/generate_reference.py" = ["ANN401"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
 platform = "linux"
-mypy_path = "src:werkzeuge:tests:tests/integration"
+mypy_path = "src:tools:tests:tests/integration"
 explicit_package_bases = true
-files = ["src", "werkzeuge", "tests"]
+files = ["src", "tools", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["dbus.*", "gi.*", "vedbus"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "werkzeuge"]
+pythonpath = ["src", "tools"]
 testpaths = ["tests"]
 
 [tool.mutmut]
 source_paths = ["src"]
-# Nur am echten D-Bus geprüft, siehe tests/integration.
+# Only tested on a real D-Bus, see tests/integration.
 do_not_mutate = ["src/venus_jk_battery/__main__.py", "src/venus_jk_battery/venus.py"]
-also_copy = ["tests", "werkzeuge", "pyproject.toml"]
+also_copy = ["tests", "tools", "pyproject.toml"]
 pytest_add_cli_args_test_selection = ["tests", "--ignore=tests/integration"]

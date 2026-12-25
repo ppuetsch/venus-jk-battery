@@ -8,8 +8,9 @@ __pycache__/
 coverage.xml
 mutants/
 
-# Rohaufzeichnungen enthalten Seriennummern und bleiben lokal.
+# Raw recordings contain serial numbers and stay local.
+/recordings/
 /aufzeichnungen/
 
-# Firmware-Builds
+# Firmware builds
 .pio/
