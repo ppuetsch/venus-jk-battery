@@ -15,6 +15,10 @@ for other batteries without changing `packs.py` and `current_limits.py`.
 
 ## Development
 
+Python is pinned in `.python-version` to the version on the GX device (`python3 --version` there), and in
+`tests/integration/Dockerfile`. Change both when Venus OS brings a new one. If `uv` does not know the version yet, update
+`uv`.
+
 ```sh
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```

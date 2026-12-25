@@ -1,9 +1,10 @@
-# The same Python version as Venus OS 3.8x, plus D-Bus and the library by Victron.
+# The same Python version as on the GX device (see .python-version), plus D-Bus and the library by Victron.
 # docker build -t venus-jk-battery-test tests/integration
 # docker run --rm -v "$PWD:/repo:ro" venus-jk-battery-test
-FROM ubuntu:24.04
+FROM python:3.12.16-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    dbus python3-dbus python3-gi python3-serial python3-pytest && rm -rf /var/lib/apt/lists/*
+    dbus gcc pkg-config libcairo2-dev libdbus-1-dev libgirepository1.0-dev && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir dbus-python==1.3.2 PyGObject==3.48.2 pyserial==3.5 pytest==7.4.4
 ARG VELIB_COMMIT=17bbcd4c632d3eda484cde611dc78bf8c2ba469f
 ADD https://raw.githubusercontent.com/victronenergy/velib_python/${VELIB_COMMIT}/vedbus.py \
     https://raw.githubusercontent.com/victronenergy/velib_python/${VELIB_COMMIT}/ve_utils.py /velib/
