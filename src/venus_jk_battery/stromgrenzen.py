@@ -86,6 +86,11 @@ class Grenzwertrechnung:
         return min(GESAMTSTROM_MAX, *(grenze / anteile.anteil(traeger) for traeger, grenze in grenzen.items()))
 
 
+def ladegrenzen_je_pack(lage: Lage) -> dict[Pack, Ampere]:
+    """Was jedes sichtbare Pack für sich laden darf. Sperrt sein BMS das Laden, sind es 0 A."""
+    return dict.fromkeys(lage.sichtbare, 0.0) | _grenzen_der_beteiligten(lage, Richtung.LADEN)
+
+
 def _ist_zu_lange_stumm(lage: Lage) -> bool:
     return any(lage.jetzt - seit >= LADESTOPP_BEI_STUMMEM_PACK_NACH for seit in lage.stumme.values())
 
@@ -108,14 +113,18 @@ def _stroeme(lage: Lage, richtung: Richtung) -> dict[Traeger, Ampere]:
 
 def _packgrenzen(lage: Lage, richtung: Richtung) -> dict[Traeger, Ampere]:
     """Die stummen Packs bekommen zusammen nur die Grenze eines einzigen, denn womöglich führt nur noch eines Strom."""
+    grenzen = {pack.name: grenze for pack, grenze in _grenzen_der_beteiligten(lage, richtung).items()}
+    if lage.stumme:
+        grenzen[STUMME_PACKS] = min(_dauerstrom(lage, richtung), _geschaetzte_zellgrenze(lage, richtung))
+    return grenzen
+
+
+def _grenzen_der_beteiligten(lage: Lage, richtung: Richtung) -> dict[Pack, Ampere]:
     dauerstrom = _dauerstrom(lage, richtung)
-    grenzen = {
-        pack.name: min(dauerstrom, _zellgrenze(pack, messung, richtung))
+    return {
+        pack: min(dauerstrom, _zellgrenze(pack, messung, richtung))
         for pack, messung in _beteiligte(lage, richtung).items()
     }
-    if lage.stumme:
-        grenzen[STUMME_PACKS] = min(dauerstrom, _geschaetzte_zellgrenze(lage, richtung))
-    return grenzen
 
 
 def _dauerstrom(lage: Lage, richtung: Richtung) -> Ampere:

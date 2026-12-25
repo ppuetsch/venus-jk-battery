@@ -6,7 +6,7 @@ from bausteine import ALT_LF304, NEU_LF304, NEU_MB31, PACKS, RUHIG, drei_packs, 
 from venus_jk_battery.lage import Lage, Victronwerte
 from venus_jk_battery.messung import Messung
 from venus_jk_battery.packs import Pack
-from venus_jk_battery.stromgrenzen import Grenzwertrechnung, Stromgrenzen
+from venus_jk_battery.stromgrenzen import Grenzwertrechnung, Stromgrenzen, ladegrenzen_je_pack
 
 ANTEIL_JE_PACK_BEI_DREI = 0.4
 ANTEIL_JE_PACK_BEI_ZWEIEN = 0.6
@@ -50,6 +50,23 @@ def test_nur_ladeseitig_gesperrtes_pack_entlaedt_weiter_mit() -> None:
     ergebnis = grenzen(lage(packs))
 
     assert (ergebnis.laden, ergebnis.entladen) == pytest.approx((100 / ANTEIL_JE_PACK_BEI_ZWEIEN, 300))
+
+
+def test_ladegrenze_je_pack_folgt_dem_eigenen_datenblatt() -> None:
+    bei_zehn_grad = replace(RUHIG, zelltemperaturen=(10, 10), ladestand=70)
+
+    grenzen_je_pack = ladegrenzen_je_pack(lage(drei_packs(bei_zehn_grad)))
+
+    assert grenzen_je_pack[ALT_LF304] == grenzen_je_pack[NEU_LF304] == pytest.approx(0.8 * 0.37 * 304)
+    assert grenzen_je_pack[NEU_MB31] == pytest.approx(0.8 * 0.3 * 1004.8 / 3.32)
+
+
+def test_gesperrtes_pack_darf_nichts_laden_und_stummes_fehlt() -> None:
+    packs = {ALT_LF304: replace(RUHIG, laden_frei=False), NEU_LF304: RUHIG}
+
+    grenzen_je_pack = ladegrenzen_je_pack(lage(packs, stumme={NEU_MB31: 0}))
+
+    assert grenzen_je_pack == {ALT_LF304: 0, NEU_LF304: 100}
 
 
 def test_stummes_pack_halbiert_nur_das_laden() -> None:

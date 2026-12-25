@@ -118,9 +118,9 @@ def test_saemtliche_pfade_und_werte() -> None:
         "/System/MinTemperatureCellId": "AltLf304 T1",
         "/System/MaxCellTemperature": 21,
         "/System/MaxTemperatureCellId": "NeuLf304 T2",
-        **packpfade("AltLf304", "online", (53.12, -20.5, 61, 100, 22, 17, 18, 1, 0, 1), altes.zellspannungen),
-        **packpfade("NeuLf304", "online", (53.2, 0, 50, 7, 22, 19, 21, 0, 1, 0), neues.zellspannungen),
-        **packpfade("NeuMb31", "disconnected", (None,) * 10, (None,) * 16),
+        **packpfade("AltLf304", "online", (100, 53.12, -20.5, 61, 100, 22, 17, 18, 1, 0, 1), altes.zellspannungen),
+        **packpfade("NeuLf304", "online", (0, 53.2, 0, 50, 7, 22, 19, 21, 0, 1, 0), neues.zellspannungen),
+        **packpfade("NeuMb31", "disconnected", (None,) * 11, (None,) * 16),
     }
 
 
@@ -128,6 +128,7 @@ def packpfade(
     pack: str, zustand: str, werte: tuple[float | None, ...], zellen: tuple[float | None, ...]
 ) -> dict[str, float | str | None]:
     namen = (
+        "MaxChargeCurrent",
         "Voltage",
         "Current",
         "Soc",
