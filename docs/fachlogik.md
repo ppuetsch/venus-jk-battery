@@ -140,6 +140,10 @@ Beim Laden trägt Neu LF304 von 90 bis 96 % Ladestand etwa 41 % und darüber etw
 
 - Der Treiber misst die Anteile laufend, sobald mindestens 20 A fließen, geglättet über 30 s (gewählt).
 - Bis 60 s gemessen sind, gilt der Gleichanteil mit 20 % Zuschlag (gewählt).
+- Nach einer Pause unter 20 A zählen neue Werte nur mit der Zeit, die sie gemessen wurden. Anfangs verdrängte der erste
+  Wert nach der Pause die ganze Messung. Bei einem Lastsprung ist er schief, weil die Packs nicht gleichzeitig antworten:
+  Am 25.12.2026 fiel die Entladegrenze dadurch kurz von 300 auf 248 A.
+- Eine Messung gilt höchstens eine Stunde weiter (gewählt), denn die Aufteilung hängt vom Ladestand ab.
 - Ändert sich, welche Packs Strom führen, beginnt die Messung neu.
 - Stumme Packs zählen als eine Gruppe. Ihr Strom ist der Unterschied zwischen MultiPlus und sichtbaren Packs.
   Zusammen bekommen sie nur die Grenze **eines** Packs, weil womöglich nur noch eines davon Strom führt.
@@ -154,6 +158,7 @@ Sperrt ein BMS das Laden, laden die übrigen Packs weiter. Der abgelöste Treibe
 | MB31 | EVE PBRI-MB31-D06-01, Version A, Tabelle 5 | Leistung nach Temperatur, für jeden Ladestand |
 
 - **20 % Reserve** (festgelegt) für Fehler bei Ladestand, Temperatur und Aufteilung.
+- **Geprüft am 25.12.2026:** Beide Kennfelder stimmen Wert für Wert mit den Datenblättern überein.
 - **Interpoliert** (festgelegt). Vorher galt die strengere Nachbarzeile. Bei 20 °C und über 90 % Ladestand war das
   die 10-°C-Zeile, die Ladegrenze fiel dadurch grundlos von 210 auf 88 A.
 - **Spalte „100 %“ fehlt mit Absicht.** Sie verbietet das Laden. Meldet ein BMS zu früh 100 %, käme die Anlage nie
@@ -226,5 +231,6 @@ Actions. Nicht abgedeckt sind echte USB-Adapter und das Verhalten von Venus selb
 
 - **Rückkopplung bei Shared Voltage Sense:** Zeigt der MultiPlus nach dem Einschalten die gemeldete Spannung statt
   seiner eigenen, bestätigte sich Regel 2 selbst. Das muss vor dem Einschalten von DVCC geklärt sein.
-- **Entladen bei Kälte:** Die übernommene Kennlinie ist strenger als nötig, falls das Datenblatt mehr erlaubt.
+- **Entladen bei Kälte:** Die übernommene Kennlinie ist strenger als nötig. Die Datenblätter erlauben bei 0 °C noch 1 C
+  (LF304, ab 20 % Ladestand) und 0,5 P (MB31), der Treiber dagegen 0 A.
 - **Verhalten von Venus mit DVCC**, wenn der Treiber ganz verschwindet.

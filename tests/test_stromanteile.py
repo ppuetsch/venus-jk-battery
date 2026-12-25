@@ -1,3 +1,5 @@
+from math import exp
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -41,6 +43,33 @@ def test_kleiner_strom_laesst_die_letzte_messung_stehen() -> None:
     anteile.aufnehmen(500, DREI, {"a": 0, "b": 5, "c": 0})
 
     assert anteile.anteil("a") == pytest.approx(0.47)
+
+
+def test_nach_einer_pause_verdraengt_ein_schiefer_wert_nicht_die_messung() -> None:
+    """Am 25.12.2026 fiel die Entladegrenze so bei einem Lastsprung von 300 auf 248 A."""
+    anteile = gemessen({"a": 33, "b": 33, "c": 34})
+    anteile.aufnehmen(500, DREI, {"a": 3, "b": 3, "c": 3})
+    anteile.aufnehmen(1000, DREI, {"a": 14, "b": 4, "c": 3})
+
+    assert anteile.anteil("a") == pytest.approx(0.33)
+
+
+def test_nach_einer_pause_zaehlen_neue_werte_mit_ihrer_dauer() -> None:
+    anteile = gemessen({"a": 20, "b": 40, "c": 40})
+    anteile.aufnehmen(500, DREI, {"a": 0, "b": 0, "c": 0})
+    for jetzt in range(1000, 1031):
+        anteile.aufnehmen(jetzt, DREI, {"a": 40, "b": 30, "c": 30})
+
+    gewicht_des_neuen = 1 - exp(-1)
+    assert anteile.anteil("a") == pytest.approx(0.2 + 0.2 * gewicht_des_neuen)
+
+
+@pytest.mark.parametrize(("pause", "anteil"), [(3600, 0.47), (3601, 0.4)])
+def test_messung_verfaellt_nach_einer_stunde(pause: int, anteil: float) -> None:
+    anteile = gemessen({"a": 47, "b": 28, "c": 25}, sekunden=120)
+    anteile.aufnehmen(119 + pause, DREI, {"a": 0, "b": 0, "c": 0})
+
+    assert anteile.anteil("a") == pytest.approx(anteil)
 
 
 def test_andere_packs_verwerfen_die_messung() -> None:

@@ -5,6 +5,7 @@ from venus_jk_battery.lage import Lage
 from venus_jk_battery.messung import ZELLENZAHL, Messung
 from venus_jk_battery.packs import PACKS, Pack
 from venus_jk_battery.spannung import ENTLADESCHLUSSSPANNUNG
+from venus_jk_battery.stromgrenzen import ladegrenzen_je_pack
 
 type Pfad = str
 type Wert = float | str | None
@@ -102,7 +103,8 @@ def _extremwerte(lage: Lage) -> Werte:
 
 def _packwerte(pack: Pack, lage: Lage) -> Werte:
     messung = lage.sichtbare.get(pack)
-    werte = {"State": _zustand(pack, lage)} | _messwerte_des_packs(messung)
+    ladegrenze = _gerundet(ladegrenzen_je_pack(lage).get(pack), 1)
+    werte = {"State": _zustand(pack, lage), "MaxChargeCurrent": ladegrenze} | _messwerte_des_packs(messung)
     return {f"/Packs/{pack.kennung}/{name}": wert for name, wert in werte.items()}
 
 
